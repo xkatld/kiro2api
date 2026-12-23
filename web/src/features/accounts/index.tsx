@@ -6,6 +6,7 @@ import { ConfirmDialog } from '@/components/confirm-dialog'
 import { Header } from '@/components/layout/header'
 import { HeaderActions } from '@/components/layout/header-actions'
 import { Main } from '@/components/layout/main'
+import { PageHeader } from '@/components/page-header'
 import { SearchInput } from '@/components/search-input'
 import { Button } from '@/components/ui/button'
 import {
@@ -109,31 +110,26 @@ export function Accounts() {
       </Header>
 
       <Main className='flex flex-1 flex-col gap-4 sm:gap-6'>
-        <div className='flex flex-wrap items-end justify-between gap-2'>
-          <div>
-            <h2 className='text-xl font-bold tracking-tight sm:text-2xl'>账号</h2>
-            <p className='text-muted-foreground'>
-              从 JSON 导入 Kiro 账号并管理状态
-            </p>
-          </div>
-          <div className='flex items-center gap-2'>
-            <Button
-              variant='outline'
-              size='sm'
-              onClick={() => refresh_all.mutate()}
-              disabled={refresh_all.isPending || isFetching}
-            >
-              <RefreshCw
-                className={refresh_all.isPending ? 'animate-spin' : ''}
-              />
-              刷新用量
-            </Button>
-            <Button size='sm' onClick={() => set_import_open(true)}>
-              <Plus />
-              导入 JSON
-            </Button>
-          </div>
-        </div>
+        <PageHeader
+          title='账号'
+          description='从 JSON 导入 Kiro 账号并管理状态'
+        >
+          <Button
+            variant='outline'
+            size='sm'
+            onClick={() => refresh_all.mutate()}
+            disabled={refresh_all.isPending || isFetching}
+          >
+            <RefreshCw
+              className={refresh_all.isPending ? 'animate-spin' : ''}
+            />
+            刷新用量
+          </Button>
+          <Button size='sm' onClick={() => set_import_open(true)}>
+            <Plus />
+            导入 JSON
+          </Button>
+        </PageHeader>
 
         <div className='flex flex-wrap items-center gap-2'>
           <SearchInput

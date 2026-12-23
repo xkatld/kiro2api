@@ -1,33 +1,9 @@
 import { useMemo } from 'react'
-import {
-  type ColumnDef,
-  type PaginationState,
-  type Updater,
-  flexRender,
-  getCoreRowModel,
-  useReactTable,
-} from '@tanstack/react-table'
-import {
-  Copy,
-  KeyRound,
-  MoreHorizontal,
-  Power,
-  RefreshCw,
-  Trash2,
-} from 'lucide-react'
-import { toast } from 'sonner'
+import { type ColumnDef, flexRender } from '@tanstack/react-table'
+import { Copy, KeyRound } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { type ApiKey, format_time, mask_key } from '@/lib/api'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
+import { copy_text } from '@/lib/clipboard'
 import {
   Table,
   TableBody,
@@ -46,7 +22,10 @@ import {
   TableEmpty,
   TableSkeleton,
 } from '@/components/data-table'
+import { StatusBadge } from '@/components/status-badge'
+import { useServerPagination } from '@/hooks/use-server-pagination'
 import { KeysCards } from './keys-cards'
+import { KeysRowActions } from './keys-row-actions'
 
 type KeysTableProps = {
   data: ApiKey[]
@@ -60,11 +39,6 @@ type KeysTableProps = {
   on_toggle: (key: ApiKey) => void
   on_rotate: (key: ApiKey) => void
   on_delete: (key: ApiKey) => void
-}
-
-function copy_key(key: string) {
-  navigator.clipboard?.writeText(key)
-  toast.success('已复制密钥')
 }
 
 export function KeysTable({
@@ -98,7 +72,7 @@ export function KeysTable({
               <button
                 type='button'
                 className='flex items-center gap-1.5 rounded text-muted-foreground hover:text-foreground'
-                onClick={() => copy_key(row.original.key)}
+                onClick={() => copy_text(row.original.key, '已复制密钥')}
               >
                 <code className='rounded bg-muted px-1.5 py-0.5 font-mono text-xs'>
                   {mask_key(row.original.key)}
@@ -114,16 +88,9 @@ export function KeysTable({
         id: 'state',
         header: '状态',
         cell: ({ row }) => (
-          <Badge
-            variant='outline'
-            className={
-              row.original.enabled
-                ? 'border-transparent bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
-                : 'border-transparent bg-muted text-muted-foreground'
-            }
-          >
+          <StatusBadge tone={row.original.enabled ? 'success' : 'muted'}>
             {row.original.enabled ? '启用' : '禁用'}
-          </Badge>
+          </StatusBadge>
         ),
       },
       {
@@ -195,67 +162,26 @@ export function KeysTable({
         id: 'actions',
         header: '',
         cell: ({ row }) => (
-          <DropdownMenu modal={false}>
-            <DropdownMenuTrigger asChild>
-              <Button variant='ghost' className='h-8 w-8 p-0'>
-                <span className='sr-only'>打开菜单</span>
-                <MoreHorizontal className='h-4 w-4' />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align='end' className='w-44'>
-              <DropdownMenuLabel className='truncate'>
-                {row.original.name}
-              </DropdownMenuLabel>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={() => on_toggle(row.original)}>
-                <Power />
-                {row.original.enabled ? '禁用' : '启用'}
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => on_rotate(row.original)}>
-                <RefreshCw />
-                轮换密钥
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => copy_key(row.original.key)}>
-                <Copy />
-                复制密钥
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                variant='destructive'
-                onClick={() => on_delete(row.original)}
-              >
-                <Trash2 />
-                删除
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <KeysRowActions
+            api_key={row.original}
+            on_toggle={on_toggle}
+            on_rotate={on_rotate}
+            on_delete={on_delete}
+          />
         ),
       },
     ],
     [on_toggle, on_rotate, on_delete]
   )
 
-  const pagination: PaginationState = {
-    pageIndex: Math.max(0, page - 1),
-    pageSize: page_size,
-  }
-
-  const on_pagination_change = (updater: Updater<PaginationState>) => {
-    const next = typeof updater === 'function' ? updater(pagination) : updater
-    if (next.pageSize !== page_size) on_page_size(next.pageSize)
-    if (next.pageIndex + 1 !== page) on_page(next.pageIndex + 1)
-  }
-
-  // eslint-disable-next-line react-hooks/incompatible-library
-  const table = useReactTable({
+  const table = useServerPagination({
     data,
     columns,
-    state: { pagination },
-    manualPagination: true,
-    pageCount: Math.max(1, Math.ceil(total / page_size)),
-    rowCount: total,
-    onPaginationChange: on_pagination_change,
-    getCoreRowModel: getCoreRowModel(),
+    page,
+    page_size,
+    total,
+    on_page,
+    on_page_size,
   })
 
   return (

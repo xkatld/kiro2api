@@ -6,6 +6,7 @@ import { ConfirmDialog } from '@/components/confirm-dialog'
 import { Header } from '@/components/layout/header'
 import { HeaderActions } from '@/components/layout/header-actions'
 import { Main } from '@/components/layout/main'
+import { PageHeader } from '@/components/page-header'
 import { Button } from '@/components/ui/button'
 import { SearchInput } from '@/components/search-input'
 import { useDebouncedValue } from '@/hooks/use-debounced-value'
@@ -65,18 +66,15 @@ export function Keys() {
       </Header>
 
       <Main className='flex flex-1 flex-col gap-4 sm:gap-6'>
-        <div className='flex flex-wrap items-end justify-between gap-2'>
-          <div>
-            <h2 className='text-xl font-bold tracking-tight sm:text-2xl'>API 密钥</h2>
-            <p className='text-muted-foreground'>
-              Anthropic 客户端使用的密钥，限制按密钥生效
-            </p>
-          </div>
+        <PageHeader
+          title='API 密钥'
+          description='Anthropic 客户端使用的密钥，限制按密钥生效'
+        >
           <Button size='sm' onClick={() => set_create_open(true)}>
             <Plus />
             创建密钥
           </Button>
-        </div>
+        </PageHeader>
 
         <div className='flex flex-wrap items-center gap-2'>
           <SearchInput

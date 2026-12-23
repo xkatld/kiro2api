@@ -6,7 +6,6 @@ import {
   Trash2,
   Power,
 } from 'lucide-react'
-import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -17,6 +16,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { type Account } from '@/lib/api'
+import { copy_text } from '@/lib/clipboard'
 
 type RowActionsProps = {
   account: Account
@@ -58,12 +58,7 @@ export function AccountRowActions({
           <RotateCcw />
           重置状态
         </DropdownMenuItem>
-        <DropdownMenuItem
-          onClick={() => {
-            navigator.clipboard?.writeText(account.id)
-            toast.success('已复制账号 ID')
-          }}
-        >
+        <DropdownMenuItem onClick={() => copy_text(account.id, '已复制账号 ID')}>
           <Copy />
           复制账号 ID
         </DropdownMenuItem>

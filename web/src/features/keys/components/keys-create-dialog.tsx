@@ -15,6 +15,7 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { create_key, type ApiKey } from '@/lib/api'
+import { copy_text } from '@/lib/clipboard'
 
 type CreateDialogProps = {
   open: boolean
@@ -88,10 +89,7 @@ export function KeysCreateDialog({ open, onOpenChange, onDone }: CreateDialogPro
               <Button
                 variant='outline'
                 size='icon'
-                onClick={() => {
-                  navigator.clipboard?.writeText(created.key)
-                  toast.success('已复制密钥')
-                }}
+                onClick={() => copy_text(created.key, '已复制密钥')}
               >
                 <Copy className='h-4 w-4' />
               </Button>

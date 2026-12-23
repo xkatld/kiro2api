@@ -1,14 +1,8 @@
 import { useMemo } from 'react'
-import {
-  type PaginationState,
-  type Updater,
-  flexRender,
-  getCoreRowModel,
-  getSortedRowModel,
-  useReactTable,
-} from '@tanstack/react-table'
+import { flexRender } from '@tanstack/react-table'
 import { Users } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { useServerPagination } from '@/hooks/use-server-pagination'
 import { type Account } from '@/lib/api'
 import {
   Table,
@@ -56,29 +50,15 @@ export function AccountsTable({
     [on_refresh, on_toggle, on_reset, on_delete]
   )
 
-  const pagination: PaginationState = {
-    pageIndex: Math.max(0, page - 1),
-    pageSize: page_size,
-  }
-
-  const on_pagination_change = (updater: Updater<PaginationState>) => {
-    const next =
-      typeof updater === 'function' ? updater(pagination) : updater
-    if (next.pageSize !== page_size) on_page_size(next.pageSize)
-    if (next.pageIndex + 1 !== page) on_page(next.pageIndex + 1)
-  }
-
-  // eslint-disable-next-line react-hooks/incompatible-library
-  const table = useReactTable({
+  const table = useServerPagination({
     data,
     columns,
-    state: { pagination },
-    manualPagination: true,
-    pageCount: Math.max(1, Math.ceil(total / page_size)),
-    rowCount: total,
-    onPaginationChange: on_pagination_change,
-    getCoreRowModel: getCoreRowModel(),
-    getSortedRowModel: getSortedRowModel(),
+    page,
+    page_size,
+    total,
+    sortable: true,
+    on_page,
+    on_page_size,
   })
 
   return (

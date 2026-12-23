@@ -1,6 +1,6 @@
 import { ScrollText } from 'lucide-react'
-import { Badge } from '@/components/ui/badge'
-import { Skeleton } from '@/components/ui/skeleton'
+import { CardEmpty, CardListSkeleton } from '@/components/card-list'
+import { StatusBadge } from '@/components/status-badge'
 import {
   format_duration,
   format_number,
@@ -19,42 +19,17 @@ function short_time(ms: number) {
 }
 
 export function LogsCards({ data, first_loading, on_error }: LogsCardsProps) {
-  if (first_loading) {
-    return (
-      <div className='space-y-3'>
-        {Array.from({ length: 6 }).map((_, i) => (
-          <div key={i} className='rounded-lg border p-3'>
-            <Skeleton className='h-4 w-36' />
-            <Skeleton className='mt-2 h-3 w-48' />
-          </div>
-        ))}
-      </div>
-    )
-  }
-  if (!data.length) {
-    return (
-      <div className='flex flex-col items-center gap-2 rounded-lg border py-12 text-center text-sm text-muted-foreground'>
-        <ScrollText className='size-8 opacity-40' />
-        暂无日志
-      </div>
-    )
-  }
+  if (first_loading) return <CardListSkeleton rows={6} />
+  if (!data.length) return <CardEmpty icon={ScrollText} text='暂无日志' />
   return (
     <div className='space-y-2'>
       {data.map((entry, index) => (
         <div key={`${entry.ts}-${index}`} className='rounded-lg border bg-card p-2.5'>
           <div className='flex items-center justify-between gap-2'>
             <div className='flex items-center gap-2'>
-              <Badge
-                variant='outline'
-                className={
-                  entry.ok
-                    ? 'border-transparent bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
-                    : 'border-transparent bg-destructive/10 text-destructive'
-                }
-              >
+              <StatusBadge tone={entry.ok ? 'success' : 'danger'}>
                 {entry.ok ? '成功' : `失败 ${entry.status}`}
-              </Badge>
+              </StatusBadge>
               <span className='text-xs text-muted-foreground'>
                 {short_time(entry.ts)}
               </span>

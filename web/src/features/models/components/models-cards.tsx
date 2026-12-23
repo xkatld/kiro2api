@@ -1,6 +1,6 @@
 import { Boxes } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
-import { Skeleton } from '@/components/ui/skeleton'
+import { CardEmpty, CardListSkeleton } from '@/components/card-list'
 import { format_number, type ModelItem } from '@/lib/api'
 
 type ModelsCardsProps = {
@@ -14,26 +14,8 @@ export function ModelsCards({
   first_loading,
   empty_text,
 }: ModelsCardsProps) {
-  if (first_loading) {
-    return (
-      <div className='space-y-3'>
-        {Array.from({ length: 4 }).map((_, i) => (
-          <div key={i} className='rounded-lg border p-3'>
-            <Skeleton className='h-4 w-36' />
-            <Skeleton className='mt-2 h-3 w-48' />
-          </div>
-        ))}
-      </div>
-    )
-  }
-  if (!data.length) {
-    return (
-      <div className='flex flex-col items-center gap-2 rounded-lg border py-12 text-center text-sm text-muted-foreground'>
-        <Boxes className='size-8 opacity-40' />
-        {empty_text}
-      </div>
-    )
-  }
+  if (first_loading) return <CardListSkeleton rows={4} />
+  if (!data.length) return <CardEmpty icon={Boxes} text={empty_text} />
   return (
     <div className='space-y-3'>
       {data.map((m) => (

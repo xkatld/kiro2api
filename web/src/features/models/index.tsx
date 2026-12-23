@@ -20,6 +20,7 @@ import {
 import { Header } from '@/components/layout/header'
 import { HeaderActions } from '@/components/layout/header-actions'
 import { Main } from '@/components/layout/main'
+import { PageHeader } from '@/components/page-header'
 import { SearchInput } from '@/components/search-input'
 import { fetch_models, format_number, type ModelItem } from '@/lib/api'
 import { cn } from '@/lib/utils'
@@ -126,11 +127,7 @@ export function Models() {
       </Header>
 
       <Main className='flex flex-1 flex-col gap-4 sm:gap-6'>
-        <div className='flex flex-wrap items-end justify-between gap-2'>
-          <div>
-            <h2 className='text-xl font-bold tracking-tight sm:text-2xl'>模型</h2>
-            <p className='text-muted-foreground'>已连接账号可用的模型</p>
-          </div>
+        <PageHeader title='模型' description='已连接账号可用的模型'>
           <Button
             variant='outline'
             size='sm'
@@ -140,7 +137,7 @@ export function Models() {
             <RefreshCw className={isFetching ? 'animate-spin' : ''} />
             刷新
           </Button>
-        </div>
+        </PageHeader>
 
         <div className='flex flex-wrap items-center gap-2'>
           <SearchInput

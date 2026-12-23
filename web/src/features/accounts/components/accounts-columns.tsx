@@ -1,6 +1,6 @@
 import { type ColumnDef } from '@tanstack/react-table'
 import { AlertCircle } from 'lucide-react'
-import { Badge } from '@/components/ui/badge'
+import { StatusBadge, type BadgeTone } from '@/components/status-badge'
 import {
   Tooltip,
   TooltipContent,
@@ -21,16 +21,12 @@ export type AccountActions = {
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
-export function state_of(account: Account) {
-  if (!account.enabled)
-    return { label: '已禁用', className: 'border-transparent bg-muted text-muted-foreground' }
-  if (account.state === 'expired')
-    return { label: '已过期', className: 'border-transparent bg-destructive/10 text-destructive' }
-  if (account.cooldown_until > Date.now())
-    return { label: '冷却中', className: 'border-transparent bg-amber-500/10 text-amber-600 dark:text-amber-400' }
-  if (account.full)
-    return { label: '额度用尽', className: 'border-transparent bg-orange-500/10 text-orange-600 dark:text-orange-400' }
-  return { label: '正常', className: 'border-transparent bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' }
+export function state_of(account: Account): { label: string; tone: BadgeTone } {
+  if (!account.enabled) return { label: '已禁用', tone: 'muted' }
+  if (account.state === 'expired') return { label: '已过期', tone: 'danger' }
+  if (account.cooldown_until > Date.now()) return { label: '冷却中', tone: 'warning' }
+  if (account.full) return { label: '额度用尽', tone: 'warning' }
+  return { label: '正常', tone: 'success' }
 }
 
 export function accounts_columns(actions: AccountActions): ColumnDef<Account>[] {
@@ -74,11 +70,7 @@ export function accounts_columns(actions: AccountActions): ColumnDef<Account>[] 
       header: '状态',
       cell: ({ row }) => {
         const state = state_of(row.original)
-        return (
-          <Badge variant='outline' className={state.className}>
-            {state.label}
-          </Badge>
-        )
+        return <StatusBadge tone={state.tone}>{state.label}</StatusBadge>
       },
     },
     {

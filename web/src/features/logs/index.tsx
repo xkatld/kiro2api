@@ -1,22 +1,14 @@
 import { useMemo, useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import {
-  type ColumnDef,
-  type PaginationState,
-  type Updater,
-  flexRender,
-  getCoreRowModel,
-  getPaginationRowModel,
-  useReactTable,
-} from '@tanstack/react-table'
+import { type ColumnDef, flexRender } from '@tanstack/react-table'
 import { RefreshCw, ScrollText, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { Header } from '@/components/layout/header'
 import { HeaderActions } from '@/components/layout/header-actions'
 import { Main } from '@/components/layout/main'
+import { PageHeader } from '@/components/page-header'
 import { SearchInput } from '@/components/search-input'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -47,7 +39,9 @@ import {
   TableEmpty,
   TableSkeleton,
 } from '@/components/data-table'
+import { StatusBadge } from '@/components/status-badge'
 import { useDebouncedValue } from '@/hooks/use-debounced-value'
+import { useServerPagination } from '@/hooks/use-server-pagination'
 import {
   clear_logs,
   fetch_logs,
@@ -108,16 +102,9 @@ export function Logs() {
         id: 'state',
         header: '状态',
         cell: ({ row }) => (
-          <Badge
-            variant='outline'
-            className={
-              row.original.ok
-                ? 'border-transparent bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
-                : 'border-transparent bg-destructive/10 text-destructive'
-            }
-          >
+          <StatusBadge tone={row.original.ok ? 'success' : 'danger'}>
             {row.original.ok ? '成功' : `失败 ${row.original.status}`}
-          </Badge>
+          </StatusBadge>
         ),
       },
       {
@@ -190,31 +177,17 @@ export function Logs() {
     []
   )
 
-  const pagination: PaginationState = {
-    pageIndex: Math.max(0, page - 1),
-    pageSize: page_size,
-  }
-
-  const on_pagination_change = (updater: Updater<PaginationState>) => {
-    const next = typeof updater === 'function' ? updater(pagination) : updater
-    if (next.pageSize !== page_size) {
-      set_page_size(next.pageSize)
-      set_page(1)
-    }
-    if (next.pageIndex + 1 !== page) set_page(next.pageIndex + 1)
-  }
-
-  // eslint-disable-next-line react-hooks/incompatible-library
-  const table = useReactTable({
+  const table = useServerPagination({
     data: data?.items ?? [],
     columns,
-    state: { pagination },
-    manualPagination: true,
-    pageCount: Math.max(1, Math.ceil(total / page_size)),
-    rowCount: total,
-    onPaginationChange: on_pagination_change,
-    getCoreRowModel: getCoreRowModel(),
-    getPaginationRowModel: getPaginationRowModel(),
+    page,
+    page_size,
+    total,
+    on_page: set_page,
+    on_page_size: (size) => {
+      set_page_size(size)
+      set_page(1)
+    },
   })
 
   return (
@@ -224,47 +197,42 @@ export function Logs() {
       </Header>
 
       <Main className='flex flex-1 flex-col gap-4 sm:gap-6'>
-        <div className='flex flex-wrap items-end justify-between gap-2'>
-          <div>
-            <h2 className='text-xl font-bold tracking-tight sm:text-2xl'>日志</h2>
-            <p className='text-muted-foreground'>
-              最近的请求记录，含账号、模型、Token 与耗时
-            </p>
-          </div>
-          <div className='flex items-center gap-3'>
-            <div className='flex items-center gap-2'>
-              <Switch
-                id='logs-auto-refresh'
-                checked={auto_refresh}
-                onCheckedChange={set_auto_refresh}
-              />
-              <Label
-                htmlFor='logs-auto-refresh'
-                className='text-sm font-normal text-muted-foreground'
-              >
-                自动刷新
-              </Label>
-            </div>
-            <Button
-              variant='outline'
-              size='sm'
-              onClick={() => refetch()}
-              disabled={isFetching}
+        <PageHeader
+          title='日志'
+          description='最近的请求记录，含账号、模型、Token 与耗时'
+        >
+          <div className='flex items-center gap-2'>
+            <Switch
+              id='logs-auto-refresh'
+              checked={auto_refresh}
+              onCheckedChange={set_auto_refresh}
+            />
+            <Label
+              htmlFor='logs-auto-refresh'
+              className='text-sm font-normal text-muted-foreground'
             >
-              <RefreshCw className={isFetching ? 'animate-spin' : ''} />
-              刷新
-            </Button>
-            <Button
-              variant='outline'
-              size='sm'
-              onClick={() => set_clear_open(true)}
-              disabled={!total}
-            >
-              <Trash2 />
-              清空日志
-            </Button>
+              自动刷新
+            </Label>
           </div>
-        </div>
+          <Button
+            variant='outline'
+            size='sm'
+            onClick={() => refetch()}
+            disabled={isFetching}
+          >
+            <RefreshCw className={isFetching ? 'animate-spin' : ''} />
+            刷新
+          </Button>
+          <Button
+            variant='outline'
+            size='sm'
+            onClick={() => set_clear_open(true)}
+            disabled={!total}
+          >
+            <Trash2 />
+            清空日志
+          </Button>
+        </PageHeader>
 
         <div className='flex flex-wrap items-center gap-2'>
           <SearchInput

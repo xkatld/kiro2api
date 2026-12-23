@@ -1,6 +1,6 @@
-import { AlertCircle } from 'lucide-react'
-import { Badge } from '@/components/ui/badge'
-import { Skeleton } from '@/components/ui/skeleton'
+import { AlertCircle, Users } from 'lucide-react'
+import { CardEmpty, CardListSkeleton } from '@/components/card-list'
+import { StatusBadge } from '@/components/status-badge'
 import {
   Tooltip,
   TooltipContent,
@@ -25,26 +25,9 @@ export function AccountsCards({
   on_reset,
   on_delete,
 }: AccountsCardsProps) {
-  if (first_loading) {
-    return (
-      <div className='space-y-3'>
-        {Array.from({ length: 5 }).map((_, i) => (
-          <div key={i} className='rounded-lg border p-3'>
-            <Skeleton className='h-4 w-40' />
-            <Skeleton className='mt-2 h-3 w-28' />
-            <Skeleton className='mt-3 h-2 w-full' />
-          </div>
-        ))}
-      </div>
-    )
-  }
-  if (!data.length) {
-    return (
-      <div className='rounded-lg border py-12 text-center text-sm text-muted-foreground'>
-        暂无账号，导入 JSON 添加
-      </div>
-    )
-  }
+  if (first_loading) return <CardListSkeleton rows={5} />
+  if (!data.length)
+    return <CardEmpty icon={Users} text='暂无账号，导入 JSON 添加' />
   return (
     <div className='space-y-3'>
       {data.map((account) => {
@@ -76,9 +59,7 @@ export function AccountsCards({
                 </div>
               </div>
               <div className='flex shrink-0 items-center gap-1'>
-                <Badge variant='outline' className={state.className}>
-                  {state.label}
-                </Badge>
+                <StatusBadge tone={state.tone}>{state.label}</StatusBadge>
                 <AccountRowActions
                   account={account}
                   on_refresh={on_refresh}

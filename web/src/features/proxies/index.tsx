@@ -6,7 +6,7 @@ import { ConfirmDialog } from '@/components/confirm-dialog'
 import { Header } from '@/components/layout/header'
 import { HeaderActions } from '@/components/layout/header-actions'
 import { Main } from '@/components/layout/main'
-import { Badge } from '@/components/ui/badge'
+import { PageHeader } from '@/components/page-header'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -24,7 +24,6 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
 import {
   Tooltip,
@@ -32,6 +31,8 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip'
 import { TableEmpty, TableSkeleton } from '@/components/data-table'
+import { CardEmpty, CardListSkeleton } from '@/components/card-list'
+import { StatusBadge } from '@/components/status-badge'
 import {
   add_proxies,
   delete_proxy,
@@ -60,6 +61,21 @@ function LatencyBadge({ item }: { item: ProxyItem }) {
     >
       {item.latency_ms} ms
     </span>
+  )
+}
+
+function ProxyStatus({ item }: { item: ProxyItem }) {
+  if (item.ok) return <StatusBadge tone='success'>可用</StatusBadge>
+  if (!item.tested_at) return <StatusBadge tone='muted'>未测试</StatusBadge>
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <StatusBadge tone='danger'>不可用</StatusBadge>
+      </TooltipTrigger>
+      <TooltipContent className='max-w-80'>
+        {item.error || '连接失败'}
+      </TooltipContent>
+    </Tooltip>
   )
 }
 
@@ -127,29 +143,24 @@ export function ProxiesPage() {
       </Header>
 
       <Main className='flex flex-1 flex-col gap-4 sm:gap-6'>
-        <div className='flex flex-wrap items-end justify-between gap-2'>
-          <div>
-            <h2 className='text-xl font-bold tracking-tight sm:text-2xl'>代理</h2>
-            <p className='text-muted-foreground'>
-              批量添加 http/https 代理，测活后按轮询绑定到可用账号
-            </p>
-          </div>
-          <div className='flex items-center gap-2'>
-            <Button
-              variant='outline'
-              size='sm'
-              onClick={() => test_all.mutate()}
-              disabled={test_all.isPending || !items.length}
-            >
-              <Zap className={test_all.isPending ? 'animate-pulse' : ''} />
-              {test_all.isPending ? '测活中...' : '全部测活'}
-            </Button>
-            <Button size='sm' onClick={() => set_add_open(true)}>
-              <Plus />
-              批量添加
-            </Button>
-          </div>
-        </div>
+        <PageHeader
+          title='代理'
+          description='批量添加 http/https 代理，测活后按轮询绑定到可用账号'
+        >
+          <Button
+            variant='outline'
+            size='sm'
+            onClick={() => test_all.mutate()}
+            disabled={test_all.isPending || !items.length}
+          >
+            <Zap className={test_all.isPending ? 'animate-pulse' : ''} />
+            {test_all.isPending ? '测活中...' : '全部测活'}
+          </Button>
+          <Button size='sm' onClick={() => set_add_open(true)}>
+            <Plus />
+            批量添加
+          </Button>
+        </PageHeader>
 
         <div className='flex flex-wrap items-center gap-2'>
           <span className='text-sm text-muted-foreground'>
@@ -162,12 +173,7 @@ export function ProxiesPage() {
 
         <div className='space-y-3 md:hidden'>
           {isPending ? (
-            Array.from({ length: 3 }).map((_, i) => (
-              <div key={i} className='rounded-lg border p-3'>
-                <Skeleton className='h-4 w-44' />
-                <Skeleton className='mt-2 h-3 w-28' />
-              </div>
-            ))
+            <CardListSkeleton rows={3} />
           ) : items.length ? (
             items.map((item) => (
               <div key={item.id} className='rounded-lg border bg-card p-3'>
@@ -176,28 +182,7 @@ export function ProxiesPage() {
                     {item.url}
                   </code>
                   <div className='flex shrink-0 items-center gap-1'>
-                    {item.ok ? (
-                      <Badge
-                        variant='outline'
-                        className='border-transparent bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
-                      >
-                        可用
-                      </Badge>
-                    ) : item.tested_at ? (
-                      <Badge
-                        variant='outline'
-                        className='border-transparent bg-destructive/10 text-destructive'
-                      >
-                        不可用
-                      </Badge>
-                    ) : (
-                      <Badge
-                        variant='outline'
-                        className='border-transparent bg-muted text-muted-foreground'
-                      >
-                        未测试
-                      </Badge>
-                    )}
+                    <ProxyStatus item={item} />
                   </div>
                 </div>
                 <div className='mt-2 flex items-center justify-between text-xs text-muted-foreground'>
@@ -230,10 +215,10 @@ export function ProxiesPage() {
               </div>
             ))
           ) : (
-            <div className='flex flex-col items-center gap-2 rounded-lg border py-12 text-center text-sm text-muted-foreground'>
-              <Globe className='size-8 opacity-40' />
-              暂无代理，批量添加后测活即可自动轮询绑定
-            </div>
+            <CardEmpty
+              icon={Globe}
+              text='暂无代理，批量添加后测活即可自动轮询绑定'
+            />
           )}
         </div>
 
@@ -261,35 +246,7 @@ export function ProxiesPage() {
                       </code>
                     </TableCell>
                     <TableCell>
-                      {item.ok ? (
-                        <Badge
-                          variant='outline'
-                          className='border-transparent bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
-                        >
-                          可用
-                        </Badge>
-                      ) : item.tested_at ? (
-                        <Tooltip>
-                          <TooltipTrigger asChild>
-                            <Badge
-                              variant='outline'
-                              className='border-transparent bg-destructive/10 text-destructive'
-                            >
-                              不可用
-                            </Badge>
-                          </TooltipTrigger>
-                          <TooltipContent className='max-w-80'>
-                            {item.error || '连接失败'}
-                          </TooltipContent>
-                        </Tooltip>
-                      ) : (
-                        <Badge
-                          variant='outline'
-                          className='border-transparent bg-muted text-muted-foreground'
-                        >
-                          未测试
-                        </Badge>
-                      )}
+                      <ProxyStatus item={item} />
                     </TableCell>
                     <TableCell>
                       <LatencyBadge item={item} />
