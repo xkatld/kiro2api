@@ -1,5 +1,6 @@
 listen: "0.0.0.0:8317"
 data_dir: "./data"
+db_file: "./data/kiro2api.db"
 log_dir: "./logs"
 web_dir: "./web/dist"
 api_keys: []
