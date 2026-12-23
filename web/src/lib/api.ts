@@ -2,6 +2,20 @@ import axios from 'axios'
 
 export const api = axios.create({ baseURL: '/', timeout: 120000 })
 
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (
+      error?.response?.status === 401 &&
+      typeof window !== 'undefined' &&
+      window.location.pathname !== '/sign-in'
+    ) {
+      window.location.href = '/sign-in'
+    }
+    return Promise.reject(error)
+  }
+)
+
 export type UsageWindow = {
   name: string
   used: number
@@ -56,6 +70,65 @@ export type AccountsPage = {
   page_size: number
 }
 
+export type ApiKey = {
+  id: string
+  name: string
+  key: string
+  enabled: boolean
+  created_at: number
+  last_used_at: number
+  rpm: number
+  daily_limit: number
+  concurrency: number
+  models: string[]
+  requests: number
+  errors: number
+}
+
+export type KeysPage = {
+  items: ApiKey[]
+  total: number
+  page: number
+  page_size: number
+}
+
+export type LogEntry = {
+  ts: number
+  key_id: string
+  key_name: string
+  account_id: string
+  account_name: string
+  model: string
+  requested_model: string
+  status: number
+  ok: boolean
+  input_tokens?: number
+  output_tokens?: number
+  duration_ms: number
+  error: string
+}
+
+export type LogsPage = {
+  items: LogEntry[]
+  total: number
+  page: number
+  page_size: number
+}
+
+export type ServerConfig = {
+  listen: string
+  admin_user: string
+  max_retries: number
+  cooldown_seconds: number
+  refresh_interval_minutes: number
+  log_keep_days: number
+  key_default_rpm: number
+  key_default_daily: number
+  key_default_concurrency: number
+  model_aliases: Record<string, string>
+  plugin_version: string
+}
+
 export type DayStats = {
   date: string
   total: number
@@ -73,6 +146,10 @@ export type Overview = {
     expired: number
     cooling: number
     full: number
+  }
+  keys: {
+    total: number
+    enabled: number
   }
   stats: {
     total: number
@@ -105,6 +182,29 @@ export type ImportResult = {
   id: string
   account_id: string
   error?: string
+}
+
+export async function login(username: string, password: string) {
+  const { data } = await api.post<{ username: string }>('/api/login', {
+    username,
+    password,
+  })
+  return data
+}
+
+export async function logout() {
+  const { data } = await api.post<{ ok: boolean }>('/api/logout')
+  return data
+}
+
+export async function fetch_me() {
+  const { data } = await api.get<{ username: string }>('/api/me')
+  return data
+}
+
+export async function fetch_config() {
+  const { data } = await api.get<ServerConfig>('/api/config')
+  return data
 }
 
 export async function fetch_overview() {
@@ -152,6 +252,57 @@ export async function delete_account(id: string) {
   return data
 }
 
+export async function fetch_keys(params: { page: number; page_size: number; search?: string }) {
+  const { data } = await api.get<KeysPage>('/api/keys', { params })
+  return data
+}
+
+export async function create_key(body: {
+  name: string
+  rpm?: number
+  daily_limit?: number
+  concurrency?: number
+  models?: string[]
+}) {
+  const { data } = await api.post<{ key: ApiKey }>('/api/keys', body)
+  return data
+}
+
+export async function patch_key(
+  id: string,
+  body: { name?: string; enabled?: boolean; rpm?: number; daily_limit?: number; concurrency?: number; models?: string[] }
+) {
+  const { data } = await api.patch<{ key: ApiKey }>(`/api/keys/${id}`, body)
+  return data
+}
+
+export async function rotate_key(id: string) {
+  const { data } = await api.post<{ key: ApiKey }>(`/api/keys/${id}/rotate`)
+  return data
+}
+
+export async function delete_key(id: string) {
+  const { data } = await api.delete<{ ok: boolean }>(`/api/keys/${id}`)
+  return data
+}
+
+export async function fetch_logs(params: {
+  page: number
+  page_size: number
+  status?: string
+  model?: string
+  key_id?: string
+  search?: string
+}) {
+  const { data } = await api.get<LogsPage>('/api/logs', { params })
+  return data
+}
+
+export async function clear_logs() {
+  const { data } = await api.delete<{ ok: boolean }>('/api/logs')
+  return data
+}
+
 export async function fetch_models() {
   const { data } = await api.get<{ items: ModelItem[] }>('/api/models')
   return data
@@ -169,4 +320,10 @@ export function format_number(n: number) {
   if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(2)}M`
   if (n >= 1_000) return `${(n / 1_000).toFixed(1)}K`
   return String(n)
+}
+
+export function mask_key(key: string) {
+  if (!key) return ''
+  if (key.length <= 16) return key
+  return `${key.slice(0, 12)}...${key.slice(-4)}`
 }

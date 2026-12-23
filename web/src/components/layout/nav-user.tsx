@@ -1,5 +1,6 @@
 import { Link } from '@tanstack/react-router'
-import { ChevronsUpDown, Palette, LayoutDashboard } from 'lucide-react'
+import { ChevronsUpDown, Palette, LayoutDashboard, LogOut } from 'lucide-react'
+import { logout } from '@/lib/api'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import {
   DropdownMenu,
@@ -81,6 +82,19 @@ export function NavUser({ user }: NavUserProps) {
                 </Link>
               </DropdownMenuItem>
             </DropdownMenuGroup>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              variant='destructive'
+              onClick={async () => {
+                try {
+                  await logout()
+                } catch {}
+                window.location.href = '/sign-in'
+              }}
+            >
+              <LogOut />
+              Sign out
+            </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </SidebarMenuItem>

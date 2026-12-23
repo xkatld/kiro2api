@@ -1,6 +1,6 @@
 config.yaml
-data/
-logs/
+/data/
+/logs/
 node_modules/
 web/node_modules/
 web/dist/
