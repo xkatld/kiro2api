@@ -1,11 +1,9 @@
-import { Link } from '@tanstack/react-router'
-import { ChevronsUpDown, Palette, LayoutDashboard, LogOut } from 'lucide-react'
+import { ChevronsUpDown, LogOut } from 'lucide-react'
 import { logout } from '@/lib/api'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -28,6 +26,11 @@ type NavUserProps = {
 
 export function NavUser({ user }: NavUserProps) {
   const { isMobile } = useSidebar()
+
+  const on_logout = async () => {
+    await logout().catch(() => undefined)
+    window.location.href = '/sign-in'
+  }
 
   return (
     <SidebarMenu>
@@ -68,28 +71,7 @@ export function NavUser({ user }: NavUserProps) {
               </div>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
-            <DropdownMenuGroup>
-              <DropdownMenuItem asChild>
-                <Link to='/'>
-                  <LayoutDashboard />
-                  概览
-                </Link>
-              </DropdownMenuItem>
-              <DropdownMenuItem asChild>
-                <Link to='/settings/appearance'>
-                  <Palette />
-                  外观
-                </Link>
-              </DropdownMenuItem>
-            </DropdownMenuGroup>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              variant='destructive'
-              onClick={async () => {
-                await logout().catch(() => undefined)
-                window.location.href = '/sign-in'
-              }}
-            >
+            <DropdownMenuItem variant='destructive' onClick={on_logout}>
               <LogOut />
               退出登录
             </DropdownMenuItem>

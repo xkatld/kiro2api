@@ -1,17 +1,24 @@
-import { Link } from '@tanstack/react-router'
+import { useNavigate } from '@tanstack/react-router'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { logout } from '@/lib/api'
 
 export function ProfileDropdown() {
+  const navigate = useNavigate()
+
+  const on_logout = async () => {
+    await logout().catch(() => undefined)
+    navigate({ to: '/sign-in' })
+  }
+
   return (
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
@@ -29,17 +36,9 @@ export function ProfileDropdown() {
           </div>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
-        <DropdownMenuGroup>
-          <DropdownMenuItem asChild>
-            <Link to='/accounts'>账号</Link>
-          </DropdownMenuItem>
-          <DropdownMenuItem asChild>
-            <Link to='/models'>模型</Link>
-          </DropdownMenuItem>
-          <DropdownMenuItem asChild>
-            <Link to='/settings/appearance'>外观</Link>
-          </DropdownMenuItem>
-        </DropdownMenuGroup>
+        <DropdownMenuItem variant='destructive' onClick={on_logout}>
+          退出登录
+        </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   )

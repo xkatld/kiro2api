@@ -2,8 +2,6 @@ import {
   LayoutDashboard,
   Users,
   Boxes,
-  Palette,
-  Settings,
   KeyRound,
   ScrollText,
   Globe,
@@ -56,22 +54,6 @@ export const sidebarData: SidebarData = {
           title: '模型',
           url: '/models',
           icon: Boxes,
-        },
-      ],
-    },
-    {
-      title: '其他',
-      items: [
-        {
-          title: '设置',
-          icon: Settings,
-          items: [
-            {
-              title: '外观',
-              url: '/settings/appearance',
-              icon: Palette,
-            },
-          ],
         },
       ],
     },
