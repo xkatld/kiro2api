@@ -10,6 +10,7 @@ import { RequestLogs } from "./lib/logs.mjs"
 import { RateLimiter } from "./lib/ratelimit.mjs"
 import { Proxies, install_proxy_fetch } from "./lib/proxies.mjs"
 import { create_plugin } from "./lib/plugin.mjs"
+import { open_db, migrate_from_files } from "./lib/db.mjs"
 import { session_of } from "./lib/auth.mjs"
 import * as api from "./lib/api.mjs"
 import { error_body, handle_messages, handle_models, read_body, send_json } from "./lib/proxy.mjs"
@@ -132,12 +133,14 @@ async function handle_api(ctx, req, res, url) {
 
 const config = load_config()
 const log = create_logger(config.log_dir)
-const store = new Store(config.data_dir)
-const stats = new Stats(config.data_dir)
-const keys = new Keys(config.data_dir)
-const logs = new RequestLogs(config.log_dir, config.log_keep_days)
+const db = open_db(config.db_file)
+const migrated = migrate_from_files(db, config)
+const store = new Store(db)
+const stats = new Stats(db)
+const keys = new Keys(db)
+const logs = new RequestLogs(db, config.log_keep_days)
 const limiter = new RateLimiter(config, stats)
-const proxies = new Proxies(config.data_dir)
+const proxies = new Proxies(db)
 install_proxy_fetch()
 const plugin = await create_plugin({ store, log })
 const ctx = { config, log, store, stats, keys, logs, limiter, plugin, proxies }
@@ -160,6 +163,7 @@ const server = createServer(async (req, res) => {
   }
 })
 
+if (migrated.length) log.info(`migrated legacy files to sqlite: ${migrated.join(", ")}`)
 if (config.config_warning) log.warn(config.config_warning)
 if (config.admin_password === "kiro2api") log.warn("admin_password is the default value; change it in config.yaml")
 if (config.session_secret === "change-this-secret") log.warn("session_secret is the default value; change it in config.yaml")
