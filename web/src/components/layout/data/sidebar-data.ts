@@ -12,14 +12,14 @@ import { type SidebarData } from '../types'
 export const sidebarData: SidebarData = {
   user: {
     name: 'kiro2api',
-    email: 'local panel',
+    email: '本地面板',
     avatar: '/avatars/shadcn.jpg',
   },
   teams: [
     {
       name: 'kiro2api',
       logo: Boxes,
-      plan: 'Kiro to Anthropic API',
+      plan: 'Kiro 转 Anthropic API',
     },
   ],
   navGroups: [
@@ -27,27 +27,27 @@ export const sidebarData: SidebarData = {
       title: 'General',
       items: [
         {
-          title: 'Dashboard',
+          title: '概览',
           url: '/',
           icon: LayoutDashboard,
         },
         {
-          title: 'Accounts',
+          title: '账号',
           url: '/accounts',
           icon: Users,
         },
         {
-          title: 'API Keys',
+          title: 'API 密钥',
           url: '/keys',
           icon: KeyRound,
         },
         {
-          title: 'Logs',
+          title: '日志',
           url: '/logs',
           icon: ScrollText,
         },
         {
-          title: 'Models',
+          title: '模型',
           url: '/models',
           icon: Boxes,
         },
@@ -57,11 +57,11 @@ export const sidebarData: SidebarData = {
       title: 'Other',
       items: [
         {
-          title: 'Settings',
+          title: '设置',
           icon: Settings,
           items: [
             {
-              title: 'Appearance',
+              title: '外观',
               url: '/settings/appearance',
               icon: Palette,
             },

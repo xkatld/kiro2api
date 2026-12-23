@@ -45,9 +45,9 @@ export function Dashboard() {
       <Main className='flex flex-1 flex-col gap-4 sm:gap-6'>
         <div className='flex flex-wrap items-end justify-between gap-2'>
           <div>
-            <h2 className='text-2xl font-bold tracking-tight'>Dashboard</h2>
+            <h2 className='text-2xl font-bold tracking-tight'>概览</h2>
             <p className='text-muted-foreground'>
-              Kiro accounts, requests and usage at a glance.
+              账号、请求与用量概览
             </p>
           </div>
           <Button
@@ -57,38 +57,38 @@ export function Dashboard() {
             disabled={isFetching}
           >
             <RefreshCw className={isFetching ? 'animate-spin' : ''} />
-            Refresh
+            刷新
           </Button>
         </div>
 
         <div className='grid gap-4 sm:grid-cols-2 lg:grid-cols-4'>
           <Card>
             <CardHeader className='flex flex-row items-center justify-between space-y-0 pb-2'>
-              <CardTitle className='text-sm font-medium'>Accounts</CardTitle>
+              <CardTitle className='text-sm font-medium'>账号</CardTitle>
               <Users className='h-4 w-4 text-muted-foreground' />
             </CardHeader>
             <CardContent>
               <div className='text-2xl font-bold'>{accounts?.total ?? 0}</div>
               <p className='text-xs text-muted-foreground'>
-                {accounts?.enabled ?? 0} enabled
+                {accounts?.enabled ?? 0} 个已启用
               </p>
             </CardContent>
           </Card>
           <Card>
             <CardHeader className='flex flex-row items-center justify-between space-y-0 pb-2'>
-              <CardTitle className='text-sm font-medium'>Available</CardTitle>
+              <CardTitle className='text-sm font-medium'>可用</CardTitle>
               <CheckCircle2 className='h-4 w-4 text-muted-foreground' />
             </CardHeader>
             <CardContent>
               <div className='text-2xl font-bold'>{accounts?.ok ?? 0}</div>
               <p className='text-xs text-muted-foreground'>
-                {accounts?.expired ?? 0} expired, {accounts?.cooling ?? 0} cooling
+                {accounts?.expired ?? 0} 个已过期，{accounts?.cooling ?? 0} 个冷却中
               </p>
             </CardContent>
           </Card>
           <Card>
             <CardHeader className='flex flex-row items-center justify-between space-y-0 pb-2'>
-              <CardTitle className='text-sm font-medium'>Requests</CardTitle>
+              <CardTitle className='text-sm font-medium'>请求</CardTitle>
               <Activity className='h-4 w-4 text-muted-foreground' />
             </CardHeader>
             <CardContent>
@@ -96,14 +96,14 @@ export function Dashboard() {
                 {format_number(stats?.total ?? 0)}
               </div>
               <p className='text-xs text-muted-foreground'>
-                {format_number(stats?.input_tokens ?? 0)} in /{' '}
-                {format_number(stats?.output_tokens ?? 0)} out tokens
+                输入 {format_number(stats?.input_tokens ?? 0)} / 输出{' '}
+                {format_number(stats?.output_tokens ?? 0)}
               </p>
             </CardContent>
           </Card>
           <Card>
             <CardHeader className='flex flex-row items-center justify-between space-y-0 pb-2'>
-              <CardTitle className='text-sm font-medium'>Errors</CardTitle>
+              <CardTitle className='text-sm font-medium'>错误</CardTitle>
               <AlertTriangle className='h-4 w-4 text-muted-foreground' />
             </CardHeader>
             <CardContent>
@@ -111,7 +111,7 @@ export function Dashboard() {
                 {format_number(stats?.errors ?? 0)}
               </div>
               <p className='text-xs text-muted-foreground'>
-                {accounts?.full ?? 0} accounts used up
+                {accounts?.full ?? 0} 个额度用尽
               </p>
             </CardContent>
           </Card>
@@ -120,8 +120,8 @@ export function Dashboard() {
         <div className='grid gap-4 lg:grid-cols-7'>
           <Card className='lg:col-span-4'>
             <CardHeader>
-              <CardTitle>Requests</CardTitle>
-              <CardDescription>Last 14 days</CardDescription>
+              <CardTitle>请求</CardTitle>
+              <CardDescription>最近 14 天</CardDescription>
             </CardHeader>
             <CardContent className='ps-2'>
               <RequestsChart days={stats?.days ?? []} />
@@ -130,16 +130,16 @@ export function Dashboard() {
 
           <Card className='lg:col-span-3'>
             <CardHeader>
-              <CardTitle>Top Models</CardTitle>
-              <CardDescription>Requests by model</CardDescription>
+              <CardTitle>模型排行</CardTitle>
+              <CardDescription>按模型统计</CardDescription>
             </CardHeader>
             <CardContent>
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Model</TableHead>
-                    <TableHead className='text-end'>Requests</TableHead>
-                    <TableHead className='text-end'>Tokens</TableHead>
+                    <TableHead>模型</TableHead>
+                    <TableHead className='text-end'>请求</TableHead>
+                    <TableHead className='text-end'>Token</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -160,7 +160,7 @@ export function Dashboard() {
                         colSpan={3}
                         className='h-24 text-center text-muted-foreground'
                       >
-                        No requests yet.
+                        暂无请求
                       </TableCell>
                     </TableRow>
                   )}
@@ -171,8 +171,8 @@ export function Dashboard() {
         </div>
 
         <p className='text-xs text-muted-foreground'>
-          Plugin version {data?.plugin_version ?? '-'} · listen {data?.listen ?? '-'} ·{' '}
-          {data?.api_keys ?? 0} api keys
+          插件版本 {data?.plugin_version ?? '-'} · 监听 {data?.listen ?? '-'} ·{' '}
+          {data?.api_keys ?? 0} 个配置密钥
         </p>
       </Main>
     </>

@@ -36,7 +36,7 @@ export function AccountRowActions({
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
         <Button variant='ghost' className='h-8 w-8 p-0'>
-          <span className='sr-only'>Open menu</span>
+          <span className='sr-only'>打开菜单</span>
           <MoreHorizontal className='h-4 w-4' />
         </Button>
       </DropdownMenuTrigger>
@@ -47,26 +47,26 @@ export function AccountRowActions({
         <DropdownMenuSeparator />
         <DropdownMenuItem onClick={() => on_refresh(account)}>
           <RefreshCw />
-          Refresh usage
+          刷新用量
         </DropdownMenuItem>
         <DropdownMenuItem onClick={() => on_toggle(account)}>
           <Power />
-          {account.enabled ? 'Disable' : 'Enable'}
+          {account.enabled ? '禁用' : '启用'}
         </DropdownMenuItem>
         <DropdownMenuItem onClick={() => on_reset(account)}>
           <RotateCcw />
-          Reset state
+          重置状态
         </DropdownMenuItem>
         <DropdownMenuItem
           onClick={() => navigator.clipboard?.writeText(account.id)}
         >
           <Copy />
-          Copy account id
+          复制账号 ID
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem variant='destructive' onClick={() => on_delete(account)}>
           <Trash2 />
-          Delete
+          删除
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

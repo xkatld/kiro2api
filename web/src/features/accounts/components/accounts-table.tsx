@@ -122,7 +122,7 @@ export function AccountsTable({
                   colSpan={columns.length}
                   className='h-24 text-center text-muted-foreground'
                 >
-                  {loading ? 'Loading...' : 'No accounts. Import JSON to add.'}
+                  {loading ? '加载中...' : '暂无账号，导入 JSON 添加'}
                 </TableCell>
               </TableRow>
             )}

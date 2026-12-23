@@ -43,7 +43,7 @@ export function KeysCreateDialog({ open, onOpenChange, onDone }: CreateDialogPro
       }),
     onSuccess: (data) => {
       set_created(data.key)
-      toast.success('API key created')
+      toast.success('密钥已创建')
       onDone()
     },
     onError: (error: Error) => toast.error(error.message),
@@ -62,15 +62,15 @@ export function KeysCreateDialog({ open, onOpenChange, onDone }: CreateDialogPro
     <Dialog open={open} onOpenChange={close}>
       <DialogContent className='sm:max-w-lg'>
         <DialogHeader>
-          <DialogTitle>Create API key</DialogTitle>
+          <DialogTitle>创建 API 密钥</DialogTitle>
           <DialogDescription>
-            Limits set to 0 use the defaults from config.yaml.
+            限制填 0 时使用 config.yaml 默认值
           </DialogDescription>
         </DialogHeader>
 
         {created ? (
           <div className='space-y-3'>
-            <Label>New key</Label>
+            <Label>新密钥</Label>
             <div className='flex items-center gap-2'>
               <code className='flex-1 break-all rounded bg-muted px-2 py-1.5 text-xs'>
                 {created.key}
@@ -80,7 +80,7 @@ export function KeysCreateDialog({ open, onOpenChange, onDone }: CreateDialogPro
                 size='icon'
                 onClick={() => {
                   navigator.clipboard?.writeText(created.key)
-                  toast.success('Key copied')
+                  toast.success('已复制密钥')
                 }}
               >
                 <Copy className='h-4 w-4' />
@@ -90,7 +90,7 @@ export function KeysCreateDialog({ open, onOpenChange, onDone }: CreateDialogPro
         ) : (
           <div className='space-y-3'>
             <div className='space-y-2'>
-              <Label htmlFor='key-name'>Name</Label>
+              <Label htmlFor='key-name'>名称</Label>
               <Input
                 id='key-name'
                 value={name}
@@ -100,15 +100,15 @@ export function KeysCreateDialog({ open, onOpenChange, onDone }: CreateDialogPro
             </div>
             <div className='grid grid-cols-3 gap-2'>
               <div className='space-y-2'>
-                <Label htmlFor='key-rpm'>RPM</Label>
+                <Label htmlFor='key-rpm'>每分钟请求</Label>
                 <Input id='key-rpm' value={rpm} onChange={(e) => set_rpm(e.target.value)} />
               </div>
               <div className='space-y-2'>
-                <Label htmlFor='key-daily'>Daily</Label>
+                <Label htmlFor='key-daily'>每日次数</Label>
                 <Input id='key-daily' value={daily} onChange={(e) => set_daily(e.target.value)} />
               </div>
               <div className='space-y-2'>
-                <Label htmlFor='key-conc'>Concurrency</Label>
+                <Label htmlFor='key-conc'>并发</Label>
                 <Input
                   id='key-conc'
                   value={concurrency}
@@ -117,7 +117,7 @@ export function KeysCreateDialog({ open, onOpenChange, onDone }: CreateDialogPro
               </div>
             </div>
             <div className='space-y-2'>
-              <Label htmlFor='key-models'>Models</Label>
+              <Label htmlFor='key-models'>模型</Label>
               <Input
                 id='key-models'
                 value={models}
@@ -130,11 +130,11 @@ export function KeysCreateDialog({ open, onOpenChange, onDone }: CreateDialogPro
 
         <DialogFooter>
           <Button variant='outline' onClick={() => close(false)}>
-            Close
+            关闭
           </Button>
           {!created && (
             <Button onClick={() => mutation.mutate()} disabled={mutation.isPending}>
-              {mutation.isPending ? 'Creating...' : 'Create'}
+              {mutation.isPending ? '创建中...' : '创建'}
             </Button>
           )}
         </DialogFooter>

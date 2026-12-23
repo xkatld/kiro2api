@@ -33,8 +33,8 @@ export function AccountsImportDialog({
     mutationFn: () => import_accounts(text),
     onSuccess: (data) => {
       set_results(data.results)
-      if (data.imported > 0) toast.success(`Imported ${data.imported} accounts`)
-      if (data.failed > 0) toast.error(`${data.failed} accounts failed`)
+      if (data.imported > 0) toast.success(`已导入 ${data.imported} 个账号`)
+      if (data.failed > 0) toast.error(`${data.failed} 个账号失败`)
       onDone()
     },
     onError: (error: Error) => {
@@ -59,10 +59,9 @@ export function AccountsImportDialog({
     <Dialog open={open} onOpenChange={close}>
       <DialogContent className='sm:max-w-2xl'>
         <DialogHeader>
-          <DialogTitle>Import accounts from JSON</DialogTitle>
+          <DialogTitle>从 JSON 导入账号</DialogTitle>
           <DialogDescription>
-            Paste one or more Kiro account JSON files. Supports kiro2api,
-            Kiro Account Manager, kiro-cli, Kiro IDE and plugin exports.
+            粘贴 Kiro 账号 JSON，支持 kiro2api、Kiro Account Manager、kiro-cli、Kiro IDE 与插件导出格式
           </DialogDescription>
         </DialogHeader>
 
@@ -71,7 +70,7 @@ export function AccountsImportDialog({
             value={text}
             onChange={(e) => set_text(e.target.value)}
             placeholder='[{"email": "user@example.com", "refreshToken": "..."}]'
-            className='min-h-56 font-mono text-xs'
+            className='field-sizing-fixed h-56 resize-none overflow-y-auto font-mono text-xs break-all'
           />
           <div className='flex items-center gap-2'>
             <input
@@ -91,10 +90,10 @@ export function AccountsImportDialog({
               onClick={() => file_ref.current?.click()}
             >
               <Upload />
-              Choose JSON files
+              选择 JSON 文件
             </Button>
             <span className='text-xs text-muted-foreground'>
-              {text.length} chars
+              {text.length} 字符
             </span>
           </div>
 
@@ -107,10 +106,10 @@ export function AccountsImportDialog({
                       r.ok ? 'text-emerald-600' : 'text-destructive'
                     }
                   >
-                    {r.ok ? 'OK' : 'FAIL'}
+                    {r.ok ? '成功' : '失败'}
                   </span>
                   <span className='break-all'>
-                    {r.ok ? r.account_id : `${r.account_id || 'unknown'} ${r.error ?? ''}`}
+                    {r.ok ? r.account_id : `${r.account_id || '未知'} ${r.error ?? ''}`}
                   </span>
                 </div>
               ))}
@@ -120,13 +119,13 @@ export function AccountsImportDialog({
 
         <DialogFooter>
           <Button variant='outline' onClick={() => close(false)}>
-            Close
+            关闭
           </Button>
           <Button
             onClick={() => mutation.mutate()}
             disabled={!text.trim() || mutation.isPending}
           >
-            {mutation.isPending ? 'Importing...' : 'Import'}
+            {mutation.isPending ? '导入中...' : '导入'}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -26,7 +26,7 @@ export function AppTitle() {
               className='grid flex-1 text-start text-sm leading-tight'
             >
               <span className='truncate font-bold'>kiro2api</span>
-              <span className='truncate text-xs'>Kiro to Anthropic API</span>
+              <span className='truncate text-xs'>Kiro 转 Anthropic API</span>
             </Link>
             <ToggleSidebar />
           </div>

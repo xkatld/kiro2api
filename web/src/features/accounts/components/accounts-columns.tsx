@@ -13,11 +13,11 @@ export type AccountActions = {
 }
 
 function state_of(account: Account) {
-  if (!account.enabled) return { label: 'disabled', variant: 'outline' as const }
-  if (account.state === 'expired') return { label: 'expired', variant: 'destructive' as const }
-  if (account.cooldown_until > Date.now()) return { label: 'cooling', variant: 'secondary' as const }
-  if (account.full) return { label: 'used up', variant: 'secondary' as const }
-  return { label: 'ok', variant: 'default' as const }
+  if (!account.enabled) return { label: '已禁用', variant: 'outline' as const }
+  if (account.state === 'expired') return { label: '已过期', variant: 'destructive' as const }
+  if (account.cooldown_until > Date.now()) return { label: '冷却中', variant: 'secondary' as const }
+  if (account.full) return { label: '额度用尽', variant: 'secondary' as const }
+  return { label: '正常', variant: 'default' as const }
 }
 
 export function accounts_columns(actions: AccountActions): ColumnDef<Account>[] {
@@ -25,7 +25,7 @@ export function accounts_columns(actions: AccountActions): ColumnDef<Account>[] 
     {
       accessorKey: 'account_id',
       header: ({ column }) => (
-        <DataTableColumnHeader column={column} title='Account' />
+        <DataTableColumnHeader column={column} title='账号' />
       ),
       cell: ({ row }) => {
         const account = row.original
@@ -46,7 +46,7 @@ export function accounts_columns(actions: AccountActions): ColumnDef<Account>[] 
     },
     {
       id: 'state',
-      header: 'State',
+      header: '状态',
       cell: ({ row }) => {
         const state = state_of(row.original)
         return <Badge variant={state.variant}>{state.label}</Badge>
@@ -54,13 +54,13 @@ export function accounts_columns(actions: AccountActions): ColumnDef<Account>[] 
     },
     {
       id: 'usage',
-      header: 'Usage',
+      header: '用量',
       cell: ({ row }) => <AccountUsageCell account={row.original} />,
     },
     {
       id: 'requests',
       header: ({ column }) => (
-        <DataTableColumnHeader column={column} title='Requests' />
+        <DataTableColumnHeader column={column} title='请求' />
       ),
       cell: ({ row }) => {
         const stats = row.original.stats
@@ -68,7 +68,7 @@ export function accounts_columns(actions: AccountActions): ColumnDef<Account>[] 
           <div className='flex flex-col text-sm'>
             <span>{stats.requests ?? 0}</span>
             <span className='text-xs text-muted-foreground'>
-              {stats.errors ?? 0} errors
+              {stats.errors ?? 0} 个错误
             </span>
           </div>
         )
@@ -76,7 +76,7 @@ export function accounts_columns(actions: AccountActions): ColumnDef<Account>[] 
     },
     {
       id: 'expires',
-      header: 'Expires',
+      header: '过期时间',
       cell: ({ row }) => (
         <span className='whitespace-nowrap text-xs text-muted-foreground'>
           {format_time(row.original.expires)}

@@ -32,7 +32,7 @@ export function Models() {
     () => [
       {
         accessorKey: 'id',
-        header: 'Model',
+        header: '模型',
         cell: ({ row }) => (
           <div className='flex flex-col'>
             <span className='font-medium'>{row.original.name}</span>
@@ -44,21 +44,21 @@ export function Models() {
       },
       {
         id: 'context',
-        header: 'Context',
+        header: '上下文',
         cell: ({ row }) => format_number(row.original.context),
       },
       {
         id: 'output',
-        header: 'Output',
+        header: '输出',
         cell: ({ row }) => format_number(row.original.output),
       },
       {
         id: 'features',
-        header: 'Features',
+        header: '特性',
         cell: ({ row }) => (
           <div className='flex flex-wrap gap-1'>
-            {row.original.reasoning && <Badge variant='secondary'>reasoning</Badge>}
-            {row.original.attachment && <Badge variant='secondary'>image</Badge>}
+            {row.original.reasoning && <Badge variant='secondary'>推理</Badge>}
+            {row.original.attachment && <Badge variant='secondary'>图片</Badge>}
             {row.original.variants.length > 0 && (
               <Badge variant='outline'>{row.original.variants.join('/')}</Badge>
             )}
@@ -67,7 +67,7 @@ export function Models() {
       },
       {
         id: 'rate',
-        header: 'Rate',
+        header: '倍率',
         cell: ({ row }) =>
           row.original.rate != null ? `${row.original.rate}x` : '-',
       },
@@ -103,9 +103,9 @@ export function Models() {
       <Main className='flex flex-1 flex-col gap-4 sm:gap-6'>
         <div className='flex flex-wrap items-end justify-between gap-2'>
           <div>
-            <h2 className='text-2xl font-bold tracking-tight'>Models</h2>
+            <h2 className='text-2xl font-bold tracking-tight'>模型</h2>
             <p className='text-muted-foreground'>
-              Models the connected Kiro account can serve.
+              已连接账号可用的模型
             </p>
           </div>
           <Button
@@ -115,7 +115,7 @@ export function Models() {
             disabled={isFetching}
           >
             <RefreshCw className={isFetching ? 'animate-spin' : ''} />
-            Refresh
+            刷新
           </Button>
         </div>
 
@@ -157,7 +157,7 @@ export function Models() {
                     colSpan={columns.length}
                     className='h-24 text-center text-muted-foreground'
                   >
-                    No models.
+                    暂无模型
                   </TableCell>
                 </TableRow>
               )}

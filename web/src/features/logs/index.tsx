@@ -51,7 +51,7 @@ export function Logs() {
   const clear = useMutation({
     mutationFn: clear_logs,
     onSuccess: () => {
-      toast.success('Logs cleared')
+      toast.success('日志已清空')
       set_clear_open(false)
       refetch()
     },
@@ -73,9 +73,9 @@ export function Logs() {
       <Main className='flex flex-1 flex-col gap-4 sm:gap-6'>
         <div className='flex flex-wrap items-end justify-between gap-2'>
           <div>
-            <h2 className='text-2xl font-bold tracking-tight'>Logs</h2>
+            <h2 className='text-2xl font-bold tracking-tight'>日志</h2>
             <p className='text-muted-foreground'>
-              Recent API requests with account, model, tokens and latency.
+              最近的请求记录，含账号、模型、Token 与耗时
             </p>
           </div>
           <Button
@@ -85,7 +85,7 @@ export function Logs() {
             disabled={!total}
           >
             <Trash2 />
-            Clear logs
+            清空日志
           </Button>
         </div>
 
@@ -98,7 +98,7 @@ export function Logs() {
                 set_search(e.target.value)
                 set_page(1)
               }}
-              placeholder='Search model, key, account...'
+              placeholder='搜索模型、密钥、账号'
               className='ps-8'
             />
           </div>
@@ -110,15 +110,15 @@ export function Logs() {
             }}
           >
             <SelectTrigger className='w-36'>
-              <SelectValue placeholder='Status' />
+              <SelectValue placeholder='状态' />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value='all'>All</SelectItem>
-              <SelectItem value='ok'>ok</SelectItem>
-              <SelectItem value='error'>error</SelectItem>
+              <SelectItem value='all'>全部</SelectItem>
+              <SelectItem value='ok'>成功</SelectItem>
+              <SelectItem value='error'>失败</SelectItem>
             </SelectContent>
           </Select>
-          <span className='text-sm text-muted-foreground'>{total} records</span>
+          <span className='text-sm text-muted-foreground'>{total} 条记录</span>
         </div>
 
         <div className={isFetching ? 'opacity-60' : ''}>
@@ -126,14 +126,14 @@ export function Logs() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Time</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Key</TableHead>
-                  <TableHead>Account</TableHead>
-                  <TableHead>Model</TableHead>
-                  <TableHead className='text-end'>Tokens</TableHead>
-                  <TableHead className='text-end'>Latency</TableHead>
-                  <TableHead>Error</TableHead>
+                  <TableHead>时间</TableHead>
+                  <TableHead>状态</TableHead>
+                  <TableHead>密钥</TableHead>
+                  <TableHead>账号</TableHead>
+                  <TableHead>模型</TableHead>
+                  <TableHead className='text-end'>Token</TableHead>
+                  <TableHead className='text-end'>耗时</TableHead>
+                  <TableHead>错误</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -174,7 +174,7 @@ export function Logs() {
                       colSpan={8}
                       className='h-24 text-center text-muted-foreground'
                     >
-                      {isFetching ? 'Loading...' : 'No logs yet.'}
+                      {isFetching ? '加载中...' : '暂无日志'}
                     </TableCell>
                   </TableRow>
                 )}
@@ -184,7 +184,7 @@ export function Logs() {
 
           <div className='mt-4 flex items-center justify-between'>
             <span className='text-sm text-muted-foreground'>
-              Page {page} of {total_pages}
+              第 {page} / {total_pages} 页
             </span>
             <div className='flex items-center gap-2'>
               <Button
@@ -194,7 +194,7 @@ export function Logs() {
                 disabled={page <= 1}
               >
                 <ChevronLeft />
-                Prev
+                上一页
               </Button>
               <Button
                 variant='outline'
@@ -202,7 +202,7 @@ export function Logs() {
                 onClick={() => set_page((p) => Math.min(total_pages, p + 1))}
                 disabled={page >= total_pages}
               >
-                Next
+                下一页
                 <ChevronRight />
               </Button>
             </div>
@@ -213,10 +213,10 @@ export function Logs() {
       <ConfirmDialog
         open={clear_open}
         onOpenChange={set_clear_open}
-        title='Clear logs'
-        desc='Delete every request log file? This cannot be undone.'
+        title='清空日志'
+        desc='删除所有请求日志文件？此操作不可恢复。'
         destructive
-        confirmText='Clear'
+        confirmText='清空'
         isLoading={clear.isPending}
         handleConfirm={() => clear.mutate()}
       />

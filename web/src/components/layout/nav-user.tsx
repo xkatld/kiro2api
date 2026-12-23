@@ -72,13 +72,13 @@ export function NavUser({ user }: NavUserProps) {
               <DropdownMenuItem asChild>
                 <Link to='/'>
                   <LayoutDashboard />
-                  Dashboard
+                  概览
                 </Link>
               </DropdownMenuItem>
               <DropdownMenuItem asChild>
                 <Link to='/settings/appearance'>
                   <Palette />
-                  Appearance
+                  外观
                 </Link>
               </DropdownMenuItem>
             </DropdownMenuGroup>
@@ -93,7 +93,7 @@ export function NavUser({ user }: NavUserProps) {
               }}
             >
               <LogOut />
-              Sign out
+              退出登录
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

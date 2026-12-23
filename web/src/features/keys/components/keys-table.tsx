@@ -67,7 +67,7 @@ export function KeysTable({
     () => [
       {
         accessorKey: 'name',
-        header: 'Name',
+        header: '名称',
         cell: ({ row }) => (
           <div className='flex flex-col gap-0.5'>
             <span className='font-medium'>{row.original.name}</span>
@@ -77,7 +77,7 @@ export function KeysTable({
       },
       {
         id: 'key',
-        header: 'Key',
+        header: '密钥',
         cell: ({ row }) => (
           <div className='flex items-center gap-2'>
             <code className='rounded bg-muted px-1.5 py-0.5 text-xs'>
@@ -89,7 +89,7 @@ export function KeysTable({
               className='h-6 w-6'
               onClick={() => {
                 navigator.clipboard?.writeText(row.original.key)
-                toast.success('Key copied')
+                toast.success('已复制密钥')
               }}
             >
               <Copy className='h-3.5 w-3.5' />
@@ -99,16 +99,16 @@ export function KeysTable({
       },
       {
         id: 'state',
-        header: 'State',
+        header: '状态',
         cell: ({ row }) => (
           <Badge variant={row.original.enabled ? 'default' : 'outline'}>
-            {row.original.enabled ? 'enabled' : 'disabled'}
+            {row.original.enabled ? '启用' : '禁用'}
           </Badge>
         ),
       },
       {
         id: 'limits',
-        header: 'Limits',
+        header: '限制',
         cell: ({ row }) => {
           const k = row.original
           const parts = [
@@ -118,35 +118,35 @@ export function KeysTable({
           ].filter(Boolean)
           return (
             <span className='text-xs text-muted-foreground'>
-              {parts.length ? parts.join(' · ') : 'unlimited'}
+              {parts.length ? parts.join(' · ') : '不限'}
             </span>
           )
         },
       },
       {
         id: 'models',
-        header: 'Models',
+        header: '模型',
         cell: ({ row }) => (
           <span className='text-xs text-muted-foreground'>
-            {row.original.models.length ? row.original.models.join(', ') : 'all'}
+            {row.original.models.length ? row.original.models.join(', ') : '全部'}
           </span>
         ),
       },
       {
         id: 'requests',
-        header: 'Requests',
+        header: '请求',
         cell: ({ row }) => (
           <div className='flex flex-col text-sm'>
             <span>{row.original.requests}</span>
             <span className='text-xs text-muted-foreground'>
-              {row.original.errors} errors
+              {row.original.errors} 个错误
             </span>
           </div>
         ),
       },
       {
         id: 'last_used',
-        header: 'Last used',
+        header: '最近使用',
         cell: ({ row }) => (
           <span className='whitespace-nowrap text-xs text-muted-foreground'>
             {format_time(row.original.last_used_at)}
@@ -170,20 +170,20 @@ export function KeysTable({
               <DropdownMenuSeparator />
               <DropdownMenuItem onClick={() => on_toggle(row.original)}>
                 <Power />
-                {row.original.enabled ? 'Disable' : 'Enable'}
+                {row.original.enabled ? '禁用' : '启用'}
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => on_rotate(row.original)}>
                 <RefreshCw />
-                Rotate key
+                轮换密钥
               </DropdownMenuItem>
               <DropdownMenuItem
                 onClick={() => {
                   navigator.clipboard?.writeText(row.original.key)
-                  toast.success('Key copied')
+                  toast.success('已复制密钥')
                 }}
               >
                 <Copy />
-                Copy key
+                复制密钥
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem
@@ -191,7 +191,7 @@ export function KeysTable({
                 onClick={() => on_delete(row.original)}
               >
                 <Trash2 />
-                Delete
+                删除
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -258,7 +258,7 @@ export function KeysTable({
                   colSpan={columns.length}
                   className='h-24 text-center text-muted-foreground'
                 >
-                  {loading ? 'Loading...' : 'No API keys. Create one to start.'}
+                  {loading ? '加载中...' : '暂无密钥，先创建一个'}
                 </TableCell>
               </TableRow>
             )}

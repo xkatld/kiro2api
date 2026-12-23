@@ -43,7 +43,7 @@ export function Keys() {
   const rotate = useMutation({
     mutationFn: (id: string) => rotate_key(id),
     onSuccess: () => {
-      toast.success('Key rotated')
+      toast.success('密钥已轮换')
       refetch()
     },
     onError: (error: Error) => toast.error(error.message),
@@ -52,7 +52,7 @@ export function Keys() {
   const remove = useMutation({
     mutationFn: (id: string) => delete_key(id),
     onSuccess: () => {
-      toast.success('Key deleted')
+      toast.success('密钥已删除')
       set_deleting(null)
       refetch()
     },
@@ -71,14 +71,14 @@ export function Keys() {
       <Main className='flex flex-1 flex-col gap-4 sm:gap-6'>
         <div className='flex flex-wrap items-end justify-between gap-2'>
           <div>
-            <h2 className='text-2xl font-bold tracking-tight'>API Keys</h2>
+            <h2 className='text-2xl font-bold tracking-tight'>API 密钥</h2>
             <p className='text-muted-foreground'>
-              Keys for Anthropic compatible clients. Limits are per key.
+              Anthropic 客户端使用的密钥，限制按密钥生效
             </p>
           </div>
           <Button size='sm' onClick={() => set_create_open(true)}>
             <Plus />
-            Create key
+            创建密钥
           </Button>
         </div>
 
@@ -91,12 +91,12 @@ export function Keys() {
                 set_search(e.target.value)
                 set_page(1)
               }}
-              placeholder='Search key...'
+              placeholder='搜索密钥'
               className='ps-8'
             />
           </div>
           <span className='text-sm text-muted-foreground'>
-            {data?.total ?? 0} keys
+            {data?.total ?? 0} 个密钥
           </span>
         </div>
 
@@ -128,10 +128,10 @@ export function Keys() {
         onOpenChange={(open) => {
           if (!open) set_deleting(null)
         }}
-        title='Delete API key'
-        desc={`Delete key ${deleting?.name ?? ''}? Clients using it will stop working.`}
+        title='删除 API 密钥'
+        desc={`删除密钥 ${deleting?.name ?? ''}？使用它的客户端将无法继续请求。`}
         destructive
-        confirmText='Delete'
+        confirmText='删除'
         isLoading={remove.isPending}
         handleConfirm={() => {
           if (deleting) remove.mutate(deleting.id)

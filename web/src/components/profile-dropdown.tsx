@@ -26,19 +26,19 @@ export function ProfileDropdown() {
         <DropdownMenuLabel className='font-normal'>
           <div className='flex flex-col gap-1.5'>
             <p className='text-sm leading-none font-medium'>kiro2api</p>
-            <p className='text-xs leading-none text-muted-foreground'>local panel</p>
+            <p className='text-xs leading-none text-muted-foreground'>本地面板</p>
           </div>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuGroup>
           <DropdownMenuItem asChild>
-            <Link to='/accounts'>Accounts</Link>
+            <Link to='/accounts'>账号</Link>
           </DropdownMenuItem>
           <DropdownMenuItem asChild>
-            <Link to='/models'>Models</Link>
+            <Link to='/models'>模型</Link>
           </DropdownMenuItem>
           <DropdownMenuItem asChild>
-            <Link to='/settings/appearance'>Appearance</Link>
+            <Link to='/settings/appearance'>外观</Link>
           </DropdownMenuItem>
         </DropdownMenuGroup>
       </DropdownMenuContent>

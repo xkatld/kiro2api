@@ -27,7 +27,7 @@ export function SignIn() {
       await login(username, password)
       navigate({ to: '/' })
     } catch {
-      set_error('Invalid username or password')
+      set_error('用户名或密码错误')
     } finally {
       set_loading(false)
     }
@@ -38,12 +38,12 @@ export function SignIn() {
       <Card className='w-full max-w-sm'>
         <CardHeader>
           <CardTitle className='text-2xl'>kiro2api</CardTitle>
-          <CardDescription>Sign in to the admin panel</CardDescription>
+          <CardDescription>登录管理面板</CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={submit} className='space-y-4'>
             <div className='space-y-2'>
-              <Label htmlFor='username'>Username</Label>
+              <Label htmlFor='username'>用户名</Label>
               <Input
                 id='username'
                 value={username}
@@ -53,7 +53,7 @@ export function SignIn() {
               />
             </div>
             <div className='space-y-2'>
-              <Label htmlFor='password'>Password</Label>
+              <Label htmlFor='password'>密码</Label>
               <Input
                 id='password'
                 type='password'
@@ -65,7 +65,7 @@ export function SignIn() {
             </div>
             {error && <p className='text-sm text-destructive'>{error}</p>}
             <Button type='submit' className='w-full' disabled={loading}>
-              {loading ? 'Signing in...' : 'Sign in'}
+              {loading ? '登录中...' : '登录'}
             </Button>
           </form>
         </CardContent>

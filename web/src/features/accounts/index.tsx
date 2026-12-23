@@ -51,8 +51,8 @@ export function Accounts() {
   const refresh_one = useMutation({
     mutationFn: (account: Account) => refresh_usage(account.id),
     onSuccess: (result) => {
-      if (result.ok) toast.success('Usage refreshed')
-      else toast.error(result.error ?? 'usage refresh failed')
+      if (result.ok) toast.success('用量已刷新')
+      else toast.error(result.error ?? '用量刷新失败')
       refetch()
     },
   })
@@ -60,7 +60,7 @@ export function Accounts() {
   const refresh_all = useMutation({
     mutationFn: refresh_all_usage,
     onSuccess: (result) => {
-      toast.success(`Refreshed ${result.ok}, failed ${result.failed}`)
+      toast.success(`刷新成功 ${result.ok}，失败 ${result.failed}`)
       refetch()
     },
   })
@@ -75,7 +75,7 @@ export function Accounts() {
   const remove = useMutation({
     mutationFn: (id: string) => delete_account(id),
     onSuccess: () => {
-      toast.success('Account deleted')
+      toast.success('账号已删除')
       set_deleting(null)
       refetch()
     },
@@ -104,9 +104,9 @@ export function Accounts() {
       <Main className='flex flex-1 flex-col gap-4 sm:gap-6'>
         <div className='flex flex-wrap items-end justify-between gap-2'>
           <div>
-            <h2 className='text-2xl font-bold tracking-tight'>Accounts</h2>
+            <h2 className='text-2xl font-bold tracking-tight'>账号</h2>
             <p className='text-muted-foreground'>
-              Import Kiro accounts from JSON and manage their state.
+              从 JSON 导入 Kiro 账号并管理状态
             </p>
           </div>
           <div className='flex items-center gap-2'>
@@ -119,11 +119,11 @@ export function Accounts() {
               <RefreshCw
                 className={refresh_all.isPending ? 'animate-spin' : ''}
               />
-              Refresh usage
+              刷新用量
             </Button>
             <Button size='sm' onClick={() => set_import_open(true)}>
               <Plus />
-              Import JSON
+              导入 JSON
             </Button>
           </div>
         </div>
@@ -134,22 +134,22 @@ export function Accounts() {
             <Input
               value={search}
               onChange={(e) => on_search(e.target.value)}
-              placeholder='Search account...'
+              placeholder='搜索账号'
               className='ps-8'
             />
           </div>
           <Select value={status} onValueChange={on_status}>
             <SelectTrigger className='w-40'>
-              <SelectValue placeholder='State' />
+              <SelectValue placeholder='状态' />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value='all'>All states</SelectItem>
-              <SelectItem value='ok'>ok</SelectItem>
-              <SelectItem value='expired'>expired</SelectItem>
+              <SelectItem value='all'>全部状态</SelectItem>
+              <SelectItem value='ok'>正常</SelectItem>
+              <SelectItem value='expired'>已过期</SelectItem>
             </SelectContent>
           </Select>
           <span className='text-sm text-muted-foreground'>
-            {data?.total ?? 0} accounts
+            {data?.total ?? 0} 个账号
           </span>
         </div>
 
@@ -186,10 +186,10 @@ export function Accounts() {
         onOpenChange={(open) => {
           if (!open) set_deleting(null)
         }}
-        title='Delete account'
-        desc={`Delete ${deleting?.account_id ?? ''} from this panel? This does not revoke the Kiro account.`}
+        title='删除账号'
+        desc={`从面板删除 ${deleting?.account_id ?? ''}？不会吊销 Kiro 账号。`}
         destructive
-        confirmText='Delete'
+        confirmText='删除'
         isLoading={remove.isPending}
         handleConfirm={() => {
           if (deleting) remove.mutate(deleting.id)

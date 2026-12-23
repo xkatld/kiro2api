@@ -6,7 +6,7 @@ export function AccountUsageCell({ account }: { account: Account }) {
   if (!windows.length) {
     return (
       <span className='text-xs text-muted-foreground'>
-        {account.usage_at ? 'no data' : '-'}
+        {account.usage_at ? '暂无数据' : '-'}
       </span>
     )
   }
