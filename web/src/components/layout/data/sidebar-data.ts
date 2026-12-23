@@ -5,6 +5,7 @@ import {
   KeyRound,
   ScrollText,
   Globe,
+  UserCog,
 } from 'lucide-react'
 import { type SidebarData } from '../types'
 
@@ -54,6 +55,16 @@ export const sidebarData: SidebarData = {
           title: '模型',
           url: '/models',
           icon: Boxes,
+        },
+      ],
+    },
+    {
+      title: '设置',
+      items: [
+        {
+          title: '管理员',
+          url: '/settings/admin',
+          icon: UserCog,
         },
       ],
     },

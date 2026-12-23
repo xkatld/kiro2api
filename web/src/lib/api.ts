@@ -351,3 +351,22 @@ export async function test_proxy(id: string) {
   const { data } = await api.post<{ proxy: ProxyItem }>(`/api/proxies/${id}/test`, null, { timeout: 30000 })
   return data
 }
+
+export type AdminSettings = {
+  username: string
+  session_hours: number
+}
+
+export async function fetch_admin() {
+  const { data } = await api.get<AdminSettings>('/api/admin')
+  return data
+}
+
+export async function update_admin(body: {
+  username: string
+  password?: string
+  session_hours: number
+}) {
+  const { data } = await api.put<{ ok: boolean; relogin: boolean }>('/api/admin', body)
+  return data
+}
