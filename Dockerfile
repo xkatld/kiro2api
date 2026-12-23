@@ -11,7 +11,8 @@ FROM node:22-alpine
 
 WORKDIR /app
 ENV NODE_ENV=production
-COPY package.json ./
+COPY package.json pnpm-lock.yaml ./
+RUN corepack enable && corepack prepare pnpm@12.23.0 --activate && pnpm install --prod --frozen-lockfile
 COPY server.mjs ./
 COPY lib ./lib
 COPY vendor ./vendor
