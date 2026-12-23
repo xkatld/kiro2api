@@ -225,7 +225,8 @@ export async function fetch_accounts(params: {
 export async function import_accounts(text: string) {
   const { data } = await api.post<{ results: ImportResult[]; imported: number; failed: number }>(
     '/api/accounts/import',
-    { json: text }
+    { json: text },
+    { timeout: 600000 }
   )
   return data
 }

@@ -3791,7 +3791,7 @@ async function ownSignIn() {
 // kiro-cli's tokens, or this plugin's own entry. Each is kept as the browser
 // sign-in keeps it (signedIn), renewed first the way its kind is renewed.
 
-const IMPORT_MOST = 100 // what magpie keeps of one import
+const IMPORT_MOST = 100000 // what magpie keeps of one import
 const IMPORT_AT_ONCE = 6
 // the ways a sign-in is named in those files, as loginProvider says them
 const IMPORT_WAYS = { google: "Google", github: "Github", builderid: "BuilderId", awsbuilderid: "BuilderId", enterprise: "Enterprise",
