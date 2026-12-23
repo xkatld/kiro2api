@@ -1,6 +1,6 @@
 services:
   kiro2api:
-    image: ghcr.io/xkatld/kiro2api:latest
+    image: ghcr.io/xkatld/kiro2api-node:latest
     container_name: kiro2api
     restart: unless-stopped
     ports:
