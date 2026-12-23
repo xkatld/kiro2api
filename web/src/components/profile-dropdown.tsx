@@ -1,4 +1,3 @@
-import { useNavigate } from '@tanstack/react-router'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import {
@@ -9,16 +8,11 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { logout } from '@/lib/api'
+import { logout_and_redirect } from '@/lib/session'
+import { sidebarData } from './layout/data/sidebar-data'
 
 export function ProfileDropdown() {
-  const navigate = useNavigate()
-
-  const on_logout = async () => {
-    await logout().catch(() => undefined)
-    navigate({ to: '/sign-in' })
-  }
-
+  const user = sidebarData.user
   return (
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
@@ -31,12 +25,14 @@ export function ProfileDropdown() {
       <DropdownMenuContent className='w-56' align='end' forceMount>
         <DropdownMenuLabel className='font-normal'>
           <div className='flex flex-col gap-1.5'>
-            <p className='text-sm leading-none font-medium'>kiro2api</p>
-            <p className='text-xs leading-none text-muted-foreground'>本地面板</p>
+            <p className='text-sm leading-none font-medium'>{user.name}</p>
+            <p className='text-xs leading-none text-muted-foreground'>
+              {user.email}
+            </p>
           </div>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
-        <DropdownMenuItem variant='destructive' onClick={on_logout}>
+        <DropdownMenuItem variant='destructive' onClick={logout_and_redirect}>
           退出登录
         </DropdownMenuItem>
       </DropdownMenuContent>

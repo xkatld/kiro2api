@@ -1,5 +1,5 @@
 import { ChevronsUpDown, LogOut } from 'lucide-react'
-import { logout } from '@/lib/api'
+import { logout_and_redirect } from '@/lib/session'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import {
   DropdownMenu,
@@ -26,11 +26,6 @@ type NavUserProps = {
 
 export function NavUser({ user }: NavUserProps) {
   const { isMobile } = useSidebar()
-
-  const on_logout = async () => {
-    await logout().catch(() => undefined)
-    window.location.href = '/sign-in'
-  }
 
   return (
     <SidebarMenu>
@@ -71,7 +66,7 @@ export function NavUser({ user }: NavUserProps) {
               </div>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
-            <DropdownMenuItem variant='destructive' onClick={on_logout}>
+            <DropdownMenuItem variant='destructive' onClick={logout_and_redirect}>
               <LogOut />
               退出登录
             </DropdownMenuItem>
