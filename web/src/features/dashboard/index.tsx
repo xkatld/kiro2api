@@ -17,13 +17,11 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { ConfigDrawer } from '@/components/config-drawer'
 import { Header } from '@/components/layout/header'
+import { HeaderActions } from '@/components/layout/header-actions'
 import { Main } from '@/components/layout/main'
-import { ProfileDropdown } from '@/components/profile-dropdown'
-import { Search } from '@/components/search'
-import { ThemeSwitch } from '@/components/theme-switch'
 import { fetch_overview, format_number } from '@/lib/api'
+import { useIsMobile } from '@/hooks/use-mobile'
 import { cn } from '@/lib/utils'
 import { RequestsChart } from './components/requests-chart'
 
@@ -35,6 +33,7 @@ const stat_cards = [
 ] as const
 
 export function Dashboard() {
+  const is_mobile = useIsMobile()
   const { data, refetch, isFetching, isPending } = useQuery({
     queryKey: ['overview'],
     queryFn: fetch_overview,
@@ -68,16 +67,13 @@ export function Dashboard() {
   return (
     <>
       <Header fixed>
-        <Search className='me-auto' />
-        <ThemeSwitch />
-        <ConfigDrawer />
-        <ProfileDropdown />
+        <HeaderActions />
       </Header>
 
       <Main className='flex flex-1 flex-col gap-4 sm:gap-6'>
         <div className='flex flex-wrap items-end justify-between gap-2'>
           <div>
-            <h2 className='text-2xl font-bold tracking-tight'>概览</h2>
+            <h2 className='text-xl font-bold tracking-tight sm:text-2xl'>概览</h2>
             <p className='text-muted-foreground'>账号、请求与用量概览</p>
           </div>
           <Button
@@ -91,16 +87,16 @@ export function Dashboard() {
           </Button>
         </div>
 
-        <div className='grid gap-4 sm:grid-cols-2 lg:grid-cols-4'>
+        <div className='grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4'>
           {stat_cards.map(({ key, title, icon: Icon, tone }) => (
-            <Card key={key} className='gap-3 py-5'>
-              <CardHeader className='flex flex-row items-center justify-between space-y-0 px-5'>
+            <Card key={key} className='gap-2 py-4 sm:gap-3 sm:py-5'>
+              <CardHeader className='flex flex-row items-center justify-between space-y-0 px-4 sm:px-5'>
                 <CardTitle className='text-sm font-medium text-muted-foreground'>
                   {title}
                 </CardTitle>
                 <Icon className={cn('size-4', tone)} />
               </CardHeader>
-              <CardContent className='px-5'>
+              <CardContent className='px-4 sm:px-5'>
                 {isPending ? (
                   <>
                     <Skeleton className='h-8 w-16' />
@@ -108,10 +104,10 @@ export function Dashboard() {
                   </>
                 ) : (
                   <>
-                    <div className='text-2xl font-bold tabular-nums'>
+                    <div className='text-xl font-bold tabular-nums sm:text-2xl'>
                       {values[key].value}
                     </div>
-                    <p className='mt-1 text-xs text-muted-foreground'>
+                    <p className='mt-1 line-clamp-2 text-xs text-muted-foreground'>
                       {values[key].hint}
                     </p>
                   </>
@@ -129,9 +125,9 @@ export function Dashboard() {
             </CardHeader>
             <CardContent className='ps-2'>
               {isPending ? (
-                <Skeleton className='mx-4 h-80' />
+                <Skeleton className='mx-4 h-60 sm:h-80' />
               ) : (
-                <RequestsChart days={stats?.days ?? []} />
+                <RequestsChart days={stats?.days ?? []} height={is_mobile ? 240 : 320} />
               )}
             </CardContent>
           </Card>
@@ -162,7 +158,7 @@ export function Dashboard() {
                   ) : models.length ? (
                     models.map((m) => (
                       <TableRow key={m.id}>
-                        <TableCell className='max-w-40 font-medium'>
+                        <TableCell className='max-w-28 font-medium sm:max-w-40'>
                           <div className='truncate'>{m.id}</div>
                           <div className='mt-1 h-1 w-full overflow-hidden rounded-full bg-muted'>
                             <div

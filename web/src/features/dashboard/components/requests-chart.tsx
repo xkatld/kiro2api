@@ -10,14 +10,14 @@ import {
 } from 'recharts'
 import { type DayStats } from '@/lib/api'
 
-export function RequestsChart({ days }: { days: DayStats[] }) {
+export function RequestsChart({ days, height = 320 }: { days: DayStats[]; height?: number }) {
   const data = days.map((d) => ({
     name: d.date.slice(5),
     ok: d.ok,
     errors: d.errors,
   }))
   return (
-    <ResponsiveContainer width='100%' height={320}>
+    <ResponsiveContainer width='100%' height={height}>
       <BarChart data={data} barCategoryGap='30%'>
         <CartesianGrid vertical={false} stroke='var(--border)' strokeDasharray='3 3' />
         <XAxis
