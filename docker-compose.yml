@@ -1,0 +1,11 @@
+services:
+  kiro2api:
+    image: ghcr.io/xkatld/kiro2api:latest
+    container_name: kiro2api
+    restart: unless-stopped
+    ports:
+      - "8317:8317"
+    volumes:
+      - ./data:/app/data
+      - ./logs:/app/logs
+      - ./config.yaml:/app/config.yaml
