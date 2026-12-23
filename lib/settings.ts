@@ -1,5 +1,12 @@
+import type { Database } from "bun:sqlite"
+import type { Config } from "./types.ts"
+
 export class Settings {
-  constructor(db) {
+  db: Database
+  get_stmt: ReturnType<Database["prepare"]>
+  set_stmt: ReturnType<Database["prepare"]>
+
+  constructor(db: Database) {
     this.db = db
     this.get_stmt = db.prepare("SELECT value FROM settings WHERE key = ?")
     this.set_stmt = db.prepare(
@@ -7,16 +14,16 @@ export class Settings {
     )
   }
 
-  get(key) {
-    const row = this.get_stmt.get(key)
+  get(key: string): string | null {
+    const row = this.get_stmt.get(key) as { value: string } | null
     return row ? row.value : null
   }
 
-  set(key, value) {
+  set(key: string, value: string | number) {
     this.set_stmt.run(key, String(value))
   }
 
-  apply_to_config(config) {
+  apply_to_config(config: Config) {
     const username = this.get("admin_user")
     if (username) config.admin_user = username
     const password = this.get("admin_password")

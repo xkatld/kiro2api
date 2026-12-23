@@ -1,8 +1,27 @@
-function empty_bucket() {
+import type { Database } from "bun:sqlite"
+
+export type Bucket = {
+  total: number
+  ok: number
+  errors: number
+  input_tokens: number
+  output_tokens: number
+}
+
+export type StatsData = Bucket & {
+  started_at: number
+  days: Record<string, Bucket>
+  models: Record<string, Bucket>
+  accounts: Record<string, Bucket>
+  keys: Record<string, Bucket>
+  day_keys: Record<string, Record<string, number>>
+}
+
+function empty_bucket(): Bucket {
   return { total: 0, ok: 0, errors: 0, input_tokens: 0, output_tokens: 0 }
 }
 
-function row_bucket(row) {
+function row_bucket(row: any): Bucket {
   return {
     total: row.total,
     ok: row.ok,
@@ -15,7 +34,16 @@ function row_bucket(row) {
 const UPSERT_TAIL = `ON CONFLICT(%KEY%) DO UPDATE SET total = total + 1, ok = ok + excluded.ok, errors = errors + excluded.errors, input_tokens = input_tokens + excluded.input_tokens, output_tokens = output_tokens + excluded.output_tokens`
 
 export class Stats {
-  constructor(db) {
+  db: Database
+  totals_stmt: ReturnType<Database["prepare"]>
+  day_stmt: ReturnType<Database["prepare"]>
+  model_stmt: ReturnType<Database["prepare"]>
+  account_stmt: ReturnType<Database["prepare"]>
+  key_stmt: ReturnType<Database["prepare"]>
+  day_key_stmt: ReturnType<Database["prepare"]>
+  data: StatsData
+
+  constructor(db: Database) {
     this.db = db
     this.totals_stmt = db.prepare(
       `INSERT INTO stats_totals (id, started_at, total, ok, errors, input_tokens, output_tokens) VALUES (1, ?, 1, ?, ?, ?, ?)
@@ -41,23 +69,28 @@ export class Stats {
       `INSERT INTO stats_day_keys (day, key_id, count) VALUES (?, ?, 1)
        ON CONFLICT(day, key_id) DO UPDATE SET count = count + 1`
     )
+    this.data = this.empty_data(0)
     this.load()
   }
 
+  empty_data(started_at: number): StatsData {
+    return { started_at, ...empty_bucket(), days: {}, models: {}, accounts: {}, keys: {}, day_keys: {} }
+  }
+
   load() {
-    const totals = this.db.prepare("SELECT * FROM stats_totals WHERE id = 1").get()
+    const totals = this.db.prepare("SELECT * FROM stats_totals WHERE id = 1").get() as any
     if (!totals) {
       const started_at = Date.now()
       this.db.prepare("INSERT INTO stats_totals (id, started_at) VALUES (1, ?)").run(started_at)
-      this.data = { started_at, ...empty_bucket(), days: {}, models: {}, accounts: {}, keys: {}, day_keys: {} }
+      this.data = this.empty_data(started_at)
       return
     }
-    const data = { started_at: totals.started_at, ...row_bucket(totals), days: {}, models: {}, accounts: {}, keys: {}, day_keys: {} }
-    for (const row of this.db.prepare("SELECT * FROM stats_days").all()) data.days[row.day] = row_bucket(row)
-    for (const row of this.db.prepare("SELECT * FROM stats_models").all()) data.models[row.model] = row_bucket(row)
-    for (const row of this.db.prepare("SELECT * FROM stats_accounts").all()) data.accounts[row.account_id] = row_bucket(row)
-    for (const row of this.db.prepare("SELECT * FROM stats_keys").all()) data.keys[row.key_id] = row_bucket(row)
-    for (const row of this.db.prepare("SELECT * FROM stats_day_keys").all()) {
+    const data: StatsData = { started_at: totals.started_at, ...row_bucket(totals), days: {}, models: {}, accounts: {}, keys: {}, day_keys: {} }
+    for (const row of this.db.prepare("SELECT * FROM stats_days").all() as any[]) data.days[row.day] = row_bucket(row)
+    for (const row of this.db.prepare("SELECT * FROM stats_models").all() as any[]) data.models[row.model] = row_bucket(row)
+    for (const row of this.db.prepare("SELECT * FROM stats_accounts").all() as any[]) data.accounts[row.account_id] = row_bucket(row)
+    for (const row of this.db.prepare("SELECT * FROM stats_keys").all() as any[]) data.keys[row.key_id] = row_bucket(row)
+    for (const row of this.db.prepare("SELECT * FROM stats_day_keys").all() as any[]) {
       const map = (data.day_keys[row.day] ??= {})
       map[row.key_id] = row.count
     }
@@ -70,11 +103,11 @@ export class Stats {
 
   flush_now() {}
 
-  day_key(ts = Date.now()) {
+  day_key(ts = Date.now()): string {
     return new Date(ts).toISOString().slice(0, 10)
   }
 
-  bump(bucket, ok, input_tokens, output_tokens) {
+  bump(bucket: Bucket, ok: boolean, input_tokens: number, output_tokens: number) {
     bucket.total += 1
     if (ok) bucket.ok += 1
     else bucket.errors += 1
@@ -82,7 +115,23 @@ export class Stats {
     bucket.output_tokens += output_tokens
   }
 
-  record({ ok, model, account_id, key_id, input_tokens = 0, output_tokens = 0, charge = true }) {
+  record({
+    ok,
+    model,
+    account_id,
+    key_id,
+    input_tokens = 0,
+    output_tokens = 0,
+    charge = true,
+  }: {
+    ok: boolean
+    model?: string
+    account_id?: string
+    key_id?: string
+    input_tokens?: number
+    output_tokens?: number
+    charge?: boolean
+  }) {
     const day = this.day_key()
     const ok_n = ok ? 1 : 0
     const err_n = ok ? 0 : 1
@@ -113,7 +162,7 @@ export class Stats {
     }
   }
 
-  key_day_count(key_id, ts = Date.now()) {
+  key_day_count(key_id: string, ts = Date.now()): number {
     const day_map = this.data.day_keys[this.day_key(ts)] ?? {}
     return day_map[key_id] ?? 0
   }

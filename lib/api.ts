@@ -1,12 +1,13 @@
 import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
-import { ROOT } from "./config.mjs"
-import { account_full } from "./pool.mjs"
-import { check_login, clear_cookie, session_cookie, sign_session } from "./auth.mjs"
-import { models_of, send_json } from "./proxy.mjs"
-import { public_proxy } from "./proxies.mjs"
+import { ROOT } from "./config.ts"
+import { account_full } from "./pool.ts"
+import { check_login, clear_cookie, session_cookie, sign_session } from "./auth.ts"
+import { models_of, send_json } from "./proxy.ts"
+import { public_proxy } from "./proxies.ts"
+import type { Account, ApiKey, Ctx, Req, Res } from "./types.ts"
 
-export function plugin_version() {
+export function plugin_version(): string {
   try {
     const pkg = JSON.parse(readFileSync(resolve(ROOT, "vendor/kiro/package.json"), "utf8"))
     return pkg.version ?? ""
@@ -15,7 +16,7 @@ export function plugin_version() {
   }
 }
 
-export function public_account(account) {
+export function public_account(account: Account) {
   const usage = account.usage ?? null
   return {
     id: account.id,
@@ -39,7 +40,7 @@ export function public_account(account) {
   }
 }
 
-export function public_key(key) {
+export function public_key(key: ApiKey) {
   return {
     id: key.id,
     name: key.name,
@@ -58,9 +59,9 @@ export function public_key(key) {
 
 const LOGIN_MAX_FAILS = 5
 const LOGIN_WINDOW_MS = 15 * 60_000
-const login_failures = new Map()
+const login_failures = new Map<string, { count: number; until: number }>()
 
-export function api_login(ctx, req, body, res) {
+export function api_login(ctx: Ctx, req: Req, body: any, res: Res) {
   const ip = String(req?.socket?.remoteAddress ?? "unknown")
   const now = Date.now()
   const entry = login_failures.get(ip)
@@ -73,7 +74,7 @@ export function api_login(ctx, req, body, res) {
     const next = entry && entry.until > now ? entry : { count: 0, until: now + LOGIN_WINDOW_MS }
     next.count += 1
     login_failures.set(ip, next)
-    if (login_failures.size > 1000) login_failures.delete(login_failures.keys().next().value)
+    if (login_failures.size > 1000) login_failures.delete(login_failures.keys().next().value!)
     return send_json(res, 401, { error: "invalid username or password" })
   }
   login_failures.delete(ip)
@@ -87,7 +88,7 @@ export function api_login(ctx, req, body, res) {
   res.end(text)
 }
 
-export function api_logout(ctx, req, res) {
+export function api_logout(ctx: Ctx, req: Req, res: Res) {
   const text = JSON.stringify({ ok: true })
   res.writeHead(200, {
     "content-type": "application/json; charset=utf-8",
@@ -97,18 +98,19 @@ export function api_logout(ctx, req, res) {
   res.end(text)
 }
 
-export function api_me(ctx, req, res) {
+export function api_me(ctx: Ctx, req: Req, res: Res) {
   send_json(res, 200, { username: req.session?.u ?? "" })
 }
 
-export function api_accounts(ctx, query, res) {
+export function api_accounts(ctx: Ctx, query: URLSearchParams, res: Res) {
   const page = Math.max(1, Number(query.get("page")) || 1)
   const page_size = Math.min(200, Math.max(1, Number(query.get("page_size")) || 10))
   const search = String(query.get("search") ?? "").trim().toLowerCase()
   const status = String(query.get("status") ?? "").trim()
-  let items = ctx.store.list().map((a) => ({
+  const view = ctx.proxies.binding_view()
+  let items: any[] = ctx.store.list().map((a) => ({
     ...public_account(a),
-    proxy: ctx.proxies.binding_view()[a.id] ?? null,
+    proxy: view[a.id] ?? null,
   }))
   if (search) items = items.filter((a) => a.account_id.toLowerCase().includes(search) || a.id.toLowerCase().includes(search))
   if (status) items = items.filter((a) => a.state === status)
@@ -117,18 +119,18 @@ export function api_accounts(ctx, query, res) {
   send_json(res, 200, { items: items.slice(start, start + page_size), total, page, page_size })
 }
 
-export async function api_import(ctx, body, res) {
-  const texts = []
+export async function api_import(ctx: Ctx, body: any, res: Res) {
+  const texts: string[] = []
   if (typeof body?.json === "string" && body.json.trim()) texts.push(body.json)
   if (typeof body?.text === "string" && body.text.trim()) texts.push(body.text)
   if (Array.isArray(body?.texts)) {
     for (const t of body.texts) if (typeof t === "string" && t.trim()) texts.push(t)
   }
   if (!texts.length) return send_json(res, 400, { error: "json text required" })
-  let results
+  let results: any[]
   try {
     results = await ctx.plugin.auth.import(texts, {})
-  } catch (e) {
+  } catch (e: any) {
     return send_json(res, 500, { error: e?.message ?? String(e) })
   }
   const out = []
@@ -147,13 +149,13 @@ export async function api_import(ctx, body, res) {
   })
 }
 
-async function refresh_one(ctx, account) {
+async function refresh_one(ctx: Ctx, account: Account) {
   const auth = ctx.store.auth_of(account.id)
-  const result = await ctx.proxies.run_with(account.id, () =>
+  const result: any = await ctx.proxies.run_with(account.id, () =>
     ctx.plugin.auth.usage(async () => ctx.store.auth_of(account.id) ?? auth, "kiro", { asked: true })
   )
   if (result?.error) {
-    const patch = { error: String(result.error), usage_at: Date.now() }
+    const patch: Partial<Account> = { error: String(result.error), usage_at: Date.now() }
     if (result.signIn === "expired") patch.state = "expired"
     ctx.store.patch(account.id, patch)
     return { id: account.id, account_id: account.account_id, ok: false, error: String(result.error) }
@@ -164,19 +166,19 @@ async function refresh_one(ctx, account) {
   return { id: account.id, account_id: account.account_id, ok: true, usage }
 }
 
-export async function api_usage_refresh(ctx, id, res) {
+export async function api_usage_refresh(ctx: Ctx, id: string, res: Res) {
   const account = ctx.store.get(id)
   if (!account) return send_json(res, 404, { error: "account not found" })
   try {
     const result = await refresh_one(ctx, account)
     send_json(res, 200, result)
-  } catch (e) {
+  } catch (e: any) {
     send_json(res, 500, { error: e?.message ?? String(e) })
   }
 }
 
-async function map_limit(items, limit, fn) {
-  const out = new Array(items.length)
+async function map_limit<T, R>(items: T[], limit: number, fn: (item: T, idx: number) => Promise<R>): Promise<R[]> {
+  const out = new Array<R>(items.length)
   let cursor = 0
   const workers = new Array(Math.min(limit, items.length)).fill(0).map(async () => {
     for (;;) {
@@ -189,12 +191,12 @@ async function map_limit(items, limit, fn) {
   return out
 }
 
-export async function refresh_all_accounts(ctx) {
+export async function refresh_all_accounts(ctx: Ctx) {
   const accounts = ctx.store.list()
   const results = await map_limit(accounts, 4, async (account) => {
     try {
       return await refresh_one(ctx, account)
-    } catch (e) {
+    } catch (e: any) {
       return { id: account.id, account_id: account.account_id, ok: false, error: e?.message ?? String(e) }
     }
   })
@@ -205,15 +207,15 @@ export async function refresh_all_accounts(ctx) {
   }
 }
 
-export async function api_usage_refresh_all(ctx, res) {
+export async function api_usage_refresh_all(ctx: Ctx, res: Res) {
   const result = await refresh_all_accounts(ctx)
   send_json(res, 200, result)
 }
 
-export function api_account_patch(ctx, id, body, res) {
+export function api_account_patch(ctx: Ctx, id: string, body: any, res: Res) {
   const account = ctx.store.get(id)
   if (!account) return send_json(res, 404, { error: "account not found" })
-  const patch = {}
+  const patch: Partial<Account> = {}
   if (typeof body?.enabled === "boolean") patch.enabled = body.enabled
   if (typeof body?.reset === "boolean" && body.reset) {
     patch.state = "ok"
@@ -221,16 +223,16 @@ export function api_account_patch(ctx, id, body, res) {
     patch.cooldown_until = 0
   }
   const next = ctx.store.patch(id, patch)
-  send_json(res, 200, { account: public_account(next) })
+  send_json(res, 200, { account: next ? public_account(next) : null })
 }
 
-export function api_account_delete(ctx, id, res) {
+export function api_account_delete(ctx: Ctx, id: string, res: Res) {
   const removed = ctx.store.remove(id)
   if (!removed) return send_json(res, 404, { error: "account not found" })
   send_json(res, 200, { ok: true })
 }
 
-export function api_keys(ctx, query, res) {
+export function api_keys(ctx: Ctx, query: URLSearchParams, res: Res) {
   const page = Math.max(1, Number(query.get("page")) || 1)
   const page_size = Math.min(200, Math.max(1, Number(query.get("page_size")) || 10))
   const search = String(query.get("search") ?? "").trim().toLowerCase()
@@ -241,7 +243,7 @@ export function api_keys(ctx, query, res) {
   send_json(res, 200, { items: items.slice(start, start + page_size), total, page, page_size })
 }
 
-export function api_key_create(ctx, body, res) {
+export function api_key_create(ctx: Ctx, body: any, res: Res) {
   const record = ctx.keys.create({
     name: body?.name,
     rpm: body?.rpm,
@@ -252,25 +254,25 @@ export function api_key_create(ctx, body, res) {
   send_json(res, 200, { key: public_key(record) })
 }
 
-export function api_key_patch(ctx, id, body, res) {
+export function api_key_patch(ctx: Ctx, id: string, body: any, res: Res) {
   const record = ctx.keys.patch(id, body ?? {})
   if (!record) return send_json(res, 404, { error: "key not found" })
   send_json(res, 200, { key: public_key(record) })
 }
 
-export function api_key_rotate(ctx, id, res) {
+export function api_key_rotate(ctx: Ctx, id: string, res: Res) {
   const record = ctx.keys.rotate(id)
   if (!record) return send_json(res, 404, { error: "key not found" })
   send_json(res, 200, { key: public_key(record) })
 }
 
-export function api_key_delete(ctx, id, res) {
+export function api_key_delete(ctx: Ctx, id: string, res: Res) {
   const removed = ctx.keys.remove(id)
   if (!removed) return send_json(res, 404, { error: "key not found" })
   send_json(res, 200, { ok: true })
 }
 
-export function api_logs(ctx, query, res) {
+export function api_logs(ctx: Ctx, query: URLSearchParams, res: Res) {
   const page = Math.max(1, Number(query.get("page")) || 1)
   const page_size = Math.min(200, Math.max(1, Number(query.get("page_size")) || 20))
   const data = ctx.logs.query({
@@ -285,12 +287,12 @@ export function api_logs(ctx, query, res) {
   send_json(res, 200, data)
 }
 
-export function api_logs_clear(ctx, res) {
+export function api_logs_clear(ctx: Ctx, res: Res) {
   ctx.logs.clear()
   send_json(res, 200, { ok: true })
 }
 
-export function api_overview(ctx, res) {
+export function api_overview(ctx: Ctx, res: Res) {
   const accounts = ctx.store.list()
   const now = Date.now()
   const stats = ctx.stats.overview()
@@ -324,9 +326,9 @@ export function api_overview(ctx, res) {
   })
 }
 
-export async function api_models(ctx, res) {
+export async function api_models(ctx: Ctx, res: Res) {
   const models = await models_of(ctx)
-  const items = Object.entries(models).map(([id, meta]) => ({
+  const items = Object.entries(models).map(([id, meta]: [string, any]) => ({
     id,
     name: meta?.name ?? id,
     context: meta?.limit?.context ?? 0,
@@ -339,12 +341,12 @@ export async function api_models(ctx, res) {
   send_json(res, 200, { items })
 }
 
-export function api_stats(ctx, query, res) {
+export function api_stats(ctx: Ctx, query: URLSearchParams, res: Res) {
   const days = Math.min(90, Math.max(1, Number(query.get("days")) || 14))
   send_json(res, 200, ctx.stats.overview(days))
 }
 
-export function api_config_view(ctx, res) {
+export function api_config_view(ctx: Ctx, res: Res) {
   send_json(res, 200, {
     listen: ctx.config.listen,
     admin_user: ctx.config.admin_user,
@@ -360,22 +362,22 @@ export function api_config_view(ctx, res) {
   })
 }
 
-function proxy_counts(ctx) {
-  const counts = new Map()
+function proxy_counts(ctx: Ctx): Map<string, number> {
+  const counts = new Map<string, number>()
   for (const info of Object.values(ctx.proxies.binding_view())) {
     counts.set(info.proxy_id, (counts.get(info.proxy_id) ?? 0) + 1)
   }
   return counts
 }
 
-export function api_proxies(ctx, res) {
+export function api_proxies(ctx: Ctx, res: Res) {
   const counts = proxy_counts(ctx)
   send_json(res, 200, {
     items: ctx.proxies.list().map((p) => public_proxy(p, counts.get(p.id) ?? 0)),
   })
 }
 
-export function api_proxies_add(ctx, body, res) {
+export function api_proxies_add(ctx: Ctx, body: any, res: Res) {
   const { added, invalid } = ctx.proxies.add(body?.text ?? "")
   const counts = proxy_counts(ctx)
   send_json(res, 200, {
@@ -384,14 +386,14 @@ export function api_proxies_add(ctx, body, res) {
   })
 }
 
-export function api_proxy_delete(ctx, id, res) {
+export function api_proxy_delete(ctx: Ctx, id: string, res: Res) {
   const removed = ctx.proxies.remove(id)
   if (!removed) return send_json(res, 404, { error: "proxy not found" })
   ctx.proxies.rebind(ctx.store)
   send_json(res, 200, { ok: true })
 }
 
-export async function api_proxies_test(ctx, res) {
+export async function api_proxies_test(ctx: Ctx, res: Res) {
   await ctx.proxies.test_all()
   ctx.proxies.rebind(ctx.store)
   const counts = proxy_counts(ctx)
@@ -400,7 +402,7 @@ export async function api_proxies_test(ctx, res) {
   })
 }
 
-export async function api_proxy_test(ctx, id, res) {
+export async function api_proxy_test(ctx: Ctx, id: string, res: Res) {
   const record = ctx.proxies.get(id)
   if (!record) return send_json(res, 404, { error: "proxy not found" })
   await ctx.proxies.test_one(record)
@@ -409,14 +411,14 @@ export async function api_proxy_test(ctx, id, res) {
   send_json(res, 200, { proxy: public_proxy(record, counts.get(record.id) ?? 0) })
 }
 
-export function api_admin_view(ctx, res) {
+export function api_admin_view(ctx: Ctx, res: Res) {
   send_json(res, 200, {
     username: ctx.config.admin_user,
     session_hours: ctx.config.session_hours,
   })
 }
 
-export function api_admin_update(ctx, body, res) {
+export function api_admin_update(ctx: Ctx, body: any, res: Res) {
   const username = String(body?.username ?? "").trim()
   const password = String(body?.password ?? "")
   const hours = Number(body?.session_hours)

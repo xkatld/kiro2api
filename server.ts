@@ -1,22 +1,23 @@
 import { createServer } from "node:http"
 import { createReadStream, existsSync, statSync } from "node:fs"
 import { resolve, extname, sep } from "node:path"
-import { load_config } from "./lib/config.mjs"
-import { create_logger } from "./lib/log.mjs"
-import { Store } from "./lib/store.mjs"
-import { Stats } from "./lib/stats.mjs"
-import { Keys } from "./lib/keys.mjs"
-import { RequestLogs } from "./lib/logs.mjs"
-import { RateLimiter } from "./lib/ratelimit.mjs"
-import { Proxies, install_proxy_fetch } from "./lib/proxies.mjs"
-import { create_plugin } from "./lib/plugin.mjs"
-import { open_db, migrate_from_files } from "./lib/db.mjs"
-import { Settings } from "./lib/settings.mjs"
-import { session_of } from "./lib/auth.mjs"
-import * as api from "./lib/api.mjs"
-import { error_body, handle_messages, handle_models, read_body, send_json } from "./lib/proxy.mjs"
+import { load_config } from "./lib/config.ts"
+import { create_logger } from "./lib/log.ts"
+import { Store } from "./lib/store.ts"
+import { Stats } from "./lib/stats.ts"
+import { Keys } from "./lib/keys.ts"
+import { RequestLogs } from "./lib/logs.ts"
+import { RateLimiter } from "./lib/ratelimit.ts"
+import { Proxies, install_proxy_fetch } from "./lib/proxies.ts"
+import { create_plugin } from "./lib/plugin.ts"
+import { open_db, migrate_from_files } from "./lib/db.ts"
+import { Settings } from "./lib/settings.ts"
+import { session_of } from "./lib/auth.ts"
+import * as api from "./lib/api.ts"
+import { error_body, handle_messages, handle_models, read_body, send_json } from "./lib/proxy.ts"
+import type { Ctx, Req, Res } from "./lib/types.ts"
 
-const MIME = {
+const MIME: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
   ".mjs": "text/javascript; charset=utf-8",
@@ -35,7 +36,7 @@ const MIME = {
   ".webp": "image/webp",
 }
 
-async function json_body(req) {
+async function json_body(req: Req): Promise<any> {
   const raw = await read_body(req, 4 * 1024 * 1024)
   if (!raw.length) return {}
   try {
@@ -45,7 +46,7 @@ async function json_body(req) {
   }
 }
 
-function serve_static(ctx, req, res, pathname) {
+function serve_static(ctx: Ctx, req: Req, res: Res, pathname: string) {
   const root = ctx.config.web_dir
   const rel = pathname === "/" ? "/index.html" : pathname
   const target = resolve(root, "." + rel)
@@ -68,7 +69,7 @@ function serve_static(ctx, req, res, pathname) {
   createReadStream(file).pipe(res)
 }
 
-async function handle_api(ctx, req, res, url) {
+async function handle_api(ctx: Ctx, req: Req, res: Res, url: URL) {
   const path = url.pathname
   const method = req.method
   if (path === "/api/login" && method === "POST") {
@@ -151,12 +152,12 @@ const limiter = new RateLimiter(config, stats)
 const proxies = new Proxies(db)
 install_proxy_fetch()
 const plugin = await create_plugin({ store, log })
-const ctx = { config, log, store, stats, keys, logs, limiter, plugin, proxies, settings }
+const ctx: Ctx = { config, log, store, stats, keys, logs, limiter, plugin, proxies, settings }
 proxies.rebind(store)
 
 const server = createServer(async (req, res) => {
   try {
-    const url = new URL(req.url, "http://localhost")
+    const url = new URL(req.url ?? "/", "http://localhost")
     const path = url.pathname
     if (path === "/v1/messages" && req.method === "POST") return await handle_messages(ctx, req, res)
     if (path === "/v1/models" && req.method === "GET") return await handle_models(ctx, req, res)
@@ -164,7 +165,7 @@ const server = createServer(async (req, res) => {
     if (path === "/v1" || path.startsWith("/v1/")) return send_json(res, 404, error_body(404, null, `unsupported endpoint ${path}`))
     if (path.startsWith("/api/")) return await handle_api(ctx, req, res, url)
     return serve_static(ctx, req, res, path)
-  } catch (e) {
+  } catch (e: any) {
     log.error(e?.stack ?? String(e))
     if (!res.headersSent) send_json(res, 500, { error: e?.message ?? String(e) })
     else res.end()
@@ -184,7 +185,7 @@ server.listen(config.port, config.host, () => {
 if (config.refresh_interval_minutes > 0) {
   setInterval(
     () => {
-      api.refresh_all_accounts(ctx).catch((e) => log.error(e?.message ?? String(e)))
+      api.refresh_all_accounts(ctx).catch((e: any) => log.error(e?.message ?? String(e)))
     },
     config.refresh_interval_minutes * 60_000
   ).unref?.()

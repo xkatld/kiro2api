@@ -1,12 +1,14 @@
 import { randomBytes } from "node:crypto"
 import { AsyncLocalStorage } from "node:async_hooks"
-import { ProxyAgent } from "undici"
-import { account_usable } from "./pool.mjs"
+import type { Database } from "bun:sqlite"
+import type { ProxyRecord } from "./types.ts"
+import type { Store } from "./store.ts"
+import { account_usable } from "./pool.ts"
 
 const TEST_URL = "https://runtime.us-east-1.kiro.dev/"
 const TEST_TIMEOUT_MS = 10_000
 
-export const proxy_context = new AsyncLocalStorage()
+export const proxy_context = new AsyncLocalStorage<string>()
 
 let installed = false
 
@@ -14,18 +16,18 @@ export function install_proxy_fetch() {
   if (installed) return
   installed = true
   const original = globalThis.fetch
-  globalThis.fetch = (input, init = {}) => {
-    const dispatcher = proxy_context.getStore()
-    if (!dispatcher || init.dispatcher) return original(input, init)
-    return original(input, { ...init, dispatcher })
-  }
+  globalThis.fetch = ((input: any, init: any = {}) => {
+    const proxy = proxy_context.getStore()
+    if (!proxy || init.proxy) return original(input, init)
+    return original(input, { ...init, proxy })
+  }) as typeof fetch
 }
 
-export function normalize_proxy_url(raw) {
+export function normalize_proxy_url(raw: unknown): string | null {
   const text = String(raw ?? "").trim()
   if (!text) return null
   const with_scheme = /^[a-z]+:\/\//i.test(text) ? text : `http://${text}`
-  let url
+  let url: URL
   try {
     url = new URL(with_scheme)
   } catch {
@@ -39,7 +41,7 @@ export function normalize_proxy_url(raw) {
   return url.href.replace(/\/$/, "")
 }
 
-export function mask_proxy_url(raw) {
+export function mask_proxy_url(raw: string): string {
   try {
     const url = new URL(raw)
     const auth = url.username ? "****@" : ""
@@ -52,7 +54,7 @@ export function mask_proxy_url(raw) {
 const UPSERT_SQL = `INSERT OR REPLACE INTO proxies (id, url, ok, latency_ms, error, tested_at, created_at)
 VALUES (?, ?, ?, ?, ?, ?, ?)`
 
-function row_to_proxy(row) {
+function row_to_proxy(row: any): ProxyRecord {
   return {
     id: row.id,
     url: row.url,
@@ -65,14 +67,20 @@ function row_to_proxy(row) {
 }
 
 export class Proxies {
-  constructor(db) {
+  db: Database
+  upsert_stmt: ReturnType<Database["prepare"]>
+  delete_stmt: ReturnType<Database["prepare"]>
+  bindings: Map<string, string>
+  cursor: number
+  proxies: ProxyRecord[]
+
+  constructor(db: Database) {
     this.db = db
     this.upsert_stmt = db.prepare(UPSERT_SQL)
     this.delete_stmt = db.prepare("DELETE FROM proxies WHERE id = ?")
-    this.agents = new Map()
     this.bindings = new Map()
     this.cursor = 0
-    this.proxies = db.prepare("SELECT * FROM proxies ORDER BY created_at ASC").all().map(row_to_proxy)
+    this.proxies = (db.prepare("SELECT * FROM proxies ORDER BY created_at ASC").all() as any[]).map(row_to_proxy)
   }
 
   flush() {}
@@ -81,7 +89,7 @@ export class Proxies {
 
   flush_now() {}
 
-  save(record) {
+  save(record: ProxyRecord) {
     this.upsert_stmt.run(
       record.id,
       record.url,
@@ -93,19 +101,19 @@ export class Proxies {
     )
   }
 
-  list() {
+  list(): ProxyRecord[] {
     return this.proxies
   }
 
-  get(id) {
+  get(id: string): ProxyRecord | null {
     return this.proxies.find((p) => p.id === id) ?? null
   }
 
-  add(text) {
+  add(text: string): { added: ProxyRecord[]; invalid: string[] } {
     const lines = String(text ?? "").split(/\r?\n/)
     const seen = new Set(this.proxies.map((p) => p.url))
-    const added = []
-    const invalid = []
+    const added: ProxyRecord[] = []
+    const invalid: string[] = []
     for (const line of lines) {
       if (!line.trim()) continue
       const url = normalize_proxy_url(line)
@@ -115,7 +123,7 @@ export class Proxies {
       }
       if (seen.has(url)) continue
       seen.add(url)
-      const record = {
+      const record: ProxyRecord = {
         id: "p" + randomBytes(4).toString("hex"),
         url,
         ok: false,
@@ -131,42 +139,27 @@ export class Proxies {
     return { added, invalid }
   }
 
-  remove(id) {
+  remove(id: string): boolean {
     const idx = this.proxies.findIndex((p) => p.id === id)
     if (idx < 0) return false
     this.proxies.splice(idx, 1)
-    this.agent_of_id(id)?.close().catch(() => {})
-    this.agents.delete(id)
     this.delete_stmt.run(id)
     return true
   }
 
-  agent_of_id(id) {
-    return this.agents.get(id) ?? null
-  }
-
-  agent_for(record) {
-    let agent = this.agents.get(record.id)
-    if (!agent) {
-      agent = new ProxyAgent({ uri: record.url, connectTimeout: TEST_TIMEOUT_MS })
-      this.agents.set(record.id, agent)
-    }
-    return agent
-  }
-
-  async test_one(record) {
+  async test_one(record: ProxyRecord): Promise<ProxyRecord> {
     const started = Date.now()
     try {
       const res = await fetch(TEST_URL, {
         method: "HEAD",
-        dispatcher: this.agent_for(record),
+        proxy: record.url,
         signal: AbortSignal.timeout(TEST_TIMEOUT_MS),
-      })
+      } as any)
       await res.body?.cancel().catch(() => {})
       record.ok = true
       record.latency_ms = Date.now() - started
       record.error = ""
-    } catch (e) {
+    } catch (e: any) {
       record.ok = false
       record.latency_ms = 0
       record.error = e?.cause?.message ?? e?.message ?? String(e)
@@ -176,16 +169,16 @@ export class Proxies {
     return record
   }
 
-  async test_all() {
+  async test_all(): Promise<ProxyRecord[]> {
     await Promise.all(this.proxies.map((p) => this.test_one(p)))
     return this.proxies
   }
 
-  usable() {
+  usable(): ProxyRecord[] {
     return this.proxies.filter((p) => p.ok)
   }
 
-  rebind(store) {
+  rebind(store: Store): Map<string, string> {
     this.bindings.clear()
     const usable = this.usable()
     if (!usable.length) return this.bindings
@@ -198,26 +191,26 @@ export class Proxies {
     return this.bindings
   }
 
-  binding_of(account_id) {
+  binding_of(account_id: string): ProxyRecord | null {
     const proxy_id = this.bindings.get(account_id)
     if (!proxy_id) return null
     const record = this.get(proxy_id)
     return record?.ok ? record : null
   }
 
-  dispatcher_for(account_id) {
+  proxy_url_for(account_id: string): string | null {
     const record = this.binding_of(account_id)
-    return record ? this.agent_for(record) : null
+    return record ? record.url : null
   }
 
-  run_with(account_id, fn) {
-    const dispatcher = this.dispatcher_for(account_id)
-    if (!dispatcher) return fn()
-    return proxy_context.run(dispatcher, fn)
+  run_with<T>(account_id: string, fn: () => T): T {
+    const url = this.proxy_url_for(account_id)
+    if (!url) return fn()
+    return proxy_context.run(url, fn)
   }
 
-  binding_view() {
-    const out = {}
+  binding_view(): Record<string, { proxy_id: string; url: string }> {
+    const out: Record<string, { proxy_id: string; url: string }> = {}
     for (const [account_id, proxy_id] of this.bindings) {
       const record = this.get(proxy_id)
       if (record?.ok) out[account_id] = { proxy_id, url: mask_proxy_url(record.url) }
@@ -226,7 +219,7 @@ export class Proxies {
   }
 }
 
-export function public_proxy(record, binding_count = 0) {
+export function public_proxy(record: ProxyRecord, binding_count = 0) {
   return {
     id: record.id,
     url: mask_proxy_url(record.url),

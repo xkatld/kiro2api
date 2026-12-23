@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto"
-import { candidates, cooldown_until, is_expired_message } from "./pool.mjs"
+import { candidates, cooldown_until, is_expired_message } from "./pool.ts"
+import type { Account, Ctx, KeyLike, LogEntry, Req, Res } from "./types.ts"
 
 const SKIP_HEADERS = new Set([
   "host",
@@ -26,7 +27,7 @@ const RESPONSE_SKIP = new Set([
   "x-magpie-sign-in",
 ])
 
-const ERROR_TYPES = {
+const ERROR_TYPES: Record<number, string> = {
   400: "invalid_request_error",
   401: "authentication_error",
   402: "billing_error",
@@ -39,26 +40,26 @@ const ERROR_TYPES = {
   529: "overloaded_error",
 }
 
-export function error_type(status) {
+export function error_type(status: number): string {
   return ERROR_TYPES[status] ?? "api_error"
 }
 
-export function error_body(status, type, message) {
+export function error_body(status: number, type: string | null, message: unknown) {
   return { type: "error", error: { type: type ?? error_type(status), message: String(message ?? "") } }
 }
 
-export function send_json(res, status, data) {
+export function send_json(res: Res, status: number, data: unknown) {
   if (res.headersSent) return res.end()
   const text = JSON.stringify(data)
   res.writeHead(status, { "content-type": "application/json; charset=utf-8", "content-length": Buffer.byteLength(text) })
   res.end(text)
 }
 
-export function read_body(req, limit = 64 * 1024 * 1024) {
+export function read_body(req: Req, limit = 64 * 1024 * 1024): Promise<Buffer> {
   return new Promise((resolve, reject) => {
-    const chunks = []
+    const chunks: Buffer[] = []
     let size = 0
-    req.on("data", (chunk) => {
+    req.on("data", (chunk: Buffer) => {
       size += chunk.length
       if (size > limit) {
         reject(new Error("request body too large"))
@@ -72,13 +73,13 @@ export function read_body(req, limit = 64 * 1024 * 1024) {
   })
 }
 
-export function request_secret(req) {
+export function request_secret(req: Req): string {
   const direct = req.headers["x-api-key"]
   const bearer = String(req.headers["authorization"] ?? "").replace(/^Bearer\s+/i, "")
   return String(direct ?? bearer ?? "").trim()
 }
 
-export function resolve_key(ctx, req) {
+export function resolve_key(ctx: Ctx, req: Req): KeyLike | null {
   const secret = request_secret(req)
   if (!secret) return null
   if (ctx.config.api_keys.includes(secret)) {
@@ -87,34 +88,34 @@ export function resolve_key(ctx, req) {
   return ctx.keys.find(secret)
 }
 
-function affinity_of(req, key, parsed) {
+function affinity_of(req: Req, key: KeyLike, parsed: any): string {
   const h = req.headers
   const direct = h["x-magpie-conversation"] || h["x-magpie-session"] || h["x-opencode-session"]
   if (direct) return String(direct)
   const user_id = parsed?.metadata?.user_id
   if (typeof user_id === "string" && user_id) return user_id
-  const first = Array.isArray(parsed?.messages) ? parsed.messages.find((m) => m?.role === "user") : null
+  const first = Array.isArray(parsed?.messages) ? parsed.messages.find((m: any) => m?.role === "user") : null
   const text = typeof first?.content === "string"
     ? first.content
     : Array.isArray(first?.content)
-      ? first.content.map((c) => (typeof c === "string" ? c : c?.text ?? "")).join("")
+      ? first.content.map((c: any) => (typeof c === "string" ? c : c?.text ?? "")).join("")
       : ""
   if (!text) return String(key.id ?? "")
   return `${key.id ?? ""}:${createHash("sha1").update(text.slice(0, 4000)).digest("hex").slice(0, 16)}`
 }
 
-function upstream_headers(req) {
-  const headers = {}
+function upstream_headers(req: Req): Record<string, string> {
+  const headers: Record<string, string> = {}
   for (const [name, value] of Object.entries(req.headers)) {
     if (SKIP_HEADERS.has(name)) continue
     if (value === undefined) continue
-    headers[name] = Array.isArray(value) ? value.join(", ") : value
+    headers[name] = Array.isArray(value) ? value.join(", ") : String(value)
   }
   headers["content-type"] = "application/json"
   return headers
 }
 
-function error_message(text, status) {
+function error_message(text: unknown, status: number): string {
   const raw = String(text ?? "").trim()
   try {
     const parsed = JSON.parse(raw)
@@ -124,7 +125,7 @@ function error_message(text, status) {
   return raw || `upstream answered ${status}`
 }
 
-function retry_after_ms(headers) {
+function retry_after_ms(headers: Headers): number {
   const value = headers.get("retry-after")
   if (!value) return 0
   const seconds = Number(value)
@@ -133,7 +134,7 @@ function retry_after_ms(headers) {
   return Number.isFinite(at) ? Math.max(0, at - Date.now()) : 0
 }
 
-function extract_usage(text) {
+function extract_usage(text: string) {
   let input_tokens = 0
   let output_tokens = 0
   const input = /"input_tokens":\s*(\d+)/g
@@ -143,8 +144,24 @@ function extract_usage(text) {
   return { input_tokens, output_tokens }
 }
 
-function record(ctx, entry) {
-  const full = { ts: Date.now(), ...entry }
+type RecordEntry = {
+  key_id: string
+  key_name: string
+  account_id: string
+  account_name?: string
+  model: string
+  requested_model: string
+  status: number
+  ok: boolean
+  duration_ms: number
+  error: string
+  input_tokens?: number
+  output_tokens?: number
+  charge?: boolean
+}
+
+function record(ctx: Ctx, entry: RecordEntry) {
+  const full: LogEntry = { ts: Date.now(), account_name: "", ...entry }
   ctx.logs.append(full)
   if (full.key_id && full.key_id !== "config") ctx.keys.touch(full.key_id, { ok: full.ok, ts: full.ts })
   ctx.stats.record({
@@ -158,7 +175,7 @@ function record(ctx, entry) {
   })
 }
 
-async function call_account(ctx, account, headers, raw_body, signal) {
+async function call_account(ctx: Ctx, account: Account, headers: Record<string, string>, raw_body: Buffer, signal: AbortSignal): Promise<Response> {
   const auth = ctx.store.auth_of(account.id)
   const loader = await ctx.plugin.auth.loader(async () => ctx.store.auth_of(account.id) ?? auth)
   return ctx.proxies.run_with(account.id, () =>
@@ -171,14 +188,23 @@ async function call_account(ctx, account, headers, raw_body, signal) {
   )
 }
 
-async function pipe_success(ctx, res, response, account, key, model, requested_model, started) {
-  const headers = {}
+async function pipe_success(
+  ctx: Ctx,
+  res: Res,
+  response: Response,
+  account: Account,
+  key: KeyLike,
+  model: string,
+  requested_model: string,
+  started: number
+) {
+  const headers: Record<string, string> = {}
   response.headers.forEach((value, name) => {
     if (RESPONSE_SKIP.has(name.toLowerCase())) return
     headers[name] = value
   })
   res.writeHead(response.status, headers)
-  const reader = response.body.getReader()
+  const reader = response.body!.getReader()
   const decoder = new TextDecoder()
   let sample = ""
   try {
@@ -188,7 +214,7 @@ async function pipe_success(ctx, res, response, account, key, model, requested_m
       res.write(Buffer.from(value))
       if (sample.length < 65536) sample += decoder.decode(value, { stream: true })
     }
-  } catch (e) {
+  } catch (e: any) {
     if (e?.name !== "AbortError") throw e
   }
   res.end()
@@ -209,7 +235,9 @@ async function pipe_success(ctx, res, response, account, key, model, requested_m
   })
 }
 
-export async function handle_messages(ctx, req, res) {
+type Failure = { status: number; message: string; wait_ms?: number; account_id?: string; account_name?: string }
+
+export async function handle_messages(ctx: Ctx, req: Req, res: Res) {
   const started = Date.now()
   const { config, store, log } = ctx
   const key = resolve_key(ctx, req)
@@ -224,7 +252,7 @@ export async function handle_messages(ctx, req, res) {
   }
   ctx.limiter.begin(key)
   let released = false
-  let timer = null
+  let timer: ReturnType<typeof setTimeout> | null = null
   const release = () => {
     if (released) return
     released = true
@@ -235,15 +263,15 @@ export async function handle_messages(ctx, req, res) {
     ctx.limiter.end(key)
   }
   res.on("close", release)
-  let raw_body
+  let raw_body: Buffer
   try {
     raw_body = await read_body(req)
-  } catch (e) {
+  } catch (e: any) {
     release()
     record(ctx, { key_id: key.id, key_name: key.name, account_id: "", model: "", requested_model: "", status: 413, ok: false, duration_ms: Date.now() - started, error: e.message })
     return send_json(res, 413, error_body(413, null, e.message))
   }
-  let parsed
+  let parsed: any
   try {
     parsed = JSON.parse(raw_body.toString("utf8"))
   } catch {
@@ -281,12 +309,12 @@ export async function handle_messages(ctx, req, res) {
   })
   const headers = upstream_headers(req)
   if (!headers["x-magpie-conversation"]) headers["x-magpie-conversation"] = affinity
-  let last = null
+  let last: Failure | null = null
   for (const account of list.slice(0, config.max_retries)) {
-    let response
+    let response: Response
     try {
       response = await call_account(ctx, account, headers, raw_body, controller.signal)
-    } catch (e) {
+    } catch (e: any) {
       if (e?.name === "AbortError") {
         if (timed_out) {
           last = { status: 504, message: "upstream request timed out", wait_ms: 0, account_id: account.id, account_name: account.account_id }
@@ -338,8 +366,8 @@ export async function handle_messages(ctx, req, res) {
   return send_json(res, status, error_body(status, null, last?.message ?? "all Kiro accounts failed"))
 }
 
-export async function models_of(ctx) {
-  const cfg = { provider: {} }
+export async function models_of(ctx: Ctx): Promise<Record<string, any>> {
+  const cfg: any = { provider: {} }
   await ctx.plugin.config(cfg)
   const provider = cfg.provider?.kiro ?? { models: {} }
   const list = candidates(ctx.store)
@@ -347,7 +375,7 @@ export async function models_of(ctx) {
     try {
       const auth = ctx.store.auth_of(list[0].id)
       const got = await ctx.plugin.provider.models(provider, { auth })
-      const models = {}
+      const models: Record<string, any> = {}
       for (const [id, meta] of Object.entries(got ?? {})) {
         if (meta && typeof meta === "object") models[id] = meta
       }
@@ -357,7 +385,7 @@ export async function models_of(ctx) {
   return provider.models ?? {}
 }
 
-export async function handle_models(ctx, req, res) {
+export async function handle_models(ctx: Ctx, req: Req, res: Res) {
   const key = resolve_key(ctx, req)
   if (!key) return send_json(res, 401, error_body(401, null, "invalid api key"))
   const models = await models_of(ctx)

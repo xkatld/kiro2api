@@ -1,10 +1,11 @@
 import { readFileSync, existsSync, statSync } from "node:fs"
 import { resolve, dirname } from "node:path"
 import { fileURLToPath } from "node:url"
+import type { Config } from "./types.ts"
 
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..")
 
-function scalar(v) {
+function scalar(v: unknown): unknown {
   const s = String(v).trim()
   if (s === "true") return true
   if (s === "false") return false
@@ -20,16 +21,16 @@ function scalar(v) {
   return s
 }
 
-export function parse_yaml(text) {
-  const out = {}
-  let key = null
+export function parse_yaml(text: string): Record<string, unknown> {
+  const out: Record<string, unknown> = {}
+  let key: string | null = null
   for (const raw of text.split(/\r?\n/)) {
     const line = raw.replace(/\s+#.*$/, "")
     if (!line.trim()) continue
     const item = /^\s*-\s+(.*)$/.exec(line)
     if (item && key) {
       if (!Array.isArray(out[key])) out[key] = []
-      out[key].push(scalar(item[1]))
+      ;(out[key] as unknown[]).push(scalar(item[1]))
       continue
     }
     const kv = /^([A-Za-z0-9_.-]+)\s*:\s*(.*)$/.exec(line)
@@ -46,7 +47,7 @@ const defaults = {
   db_file: "./data/kiro2api.db",
   log_dir: "./logs",
   web_dir: "./web/dist",
-  api_keys: [],
+  api_keys: [] as unknown[],
   max_retries: 3,
   cooldown_seconds: 60,
   request_timeout_seconds: 600,
@@ -59,11 +60,11 @@ const defaults = {
   key_default_rpm: 0,
   key_default_daily: 0,
   key_default_concurrency: 0,
-  model_aliases: [],
+  model_aliases: [] as unknown[],
 }
 
-function parse_aliases(raw) {
-  const out = {}
+function parse_aliases(raw: unknown): Record<string, string> {
+  const out: Record<string, string> = {}
   const list = Array.isArray(raw) ? raw : []
   for (const item of list) {
     const text = String(item ?? "")
@@ -76,7 +77,7 @@ function parse_aliases(raw) {
   return out
 }
 
-function usable_file(path) {
+function usable_file(path: string): boolean {
   try {
     return existsSync(path) && statSync(path).isFile()
   } catch {
@@ -84,8 +85,8 @@ function usable_file(path) {
   }
 }
 
-export function load_config(path = resolve(ROOT, "config.yaml")) {
-  let raw = {}
+export function load_config(path = resolve(ROOT, "config.yaml")): Config {
+  let raw: Record<string, unknown> = {}
   let warning = ""
   if (usable_file(path)) {
     raw = parse_yaml(readFileSync(path, "utf8"))
@@ -98,7 +99,7 @@ export function load_config(path = resolve(ROOT, "config.yaml")) {
       warning = `${path} is missing; using built-in defaults`
     }
   }
-  const cfg = { ...defaults, ...raw }
+  const cfg = { ...defaults, ...raw } as Record<string, any>
   cfg.config_warning = warning
   cfg.data_dir = resolve(ROOT, cfg.data_dir)
   cfg.db_file = resolve(ROOT, cfg.db_file)
@@ -121,5 +122,5 @@ export function load_config(path = resolve(ROOT, "config.yaml")) {
   const idx = String(cfg.listen).lastIndexOf(":")
   cfg.host = idx > 0 ? String(cfg.listen).slice(0, idx) : "0.0.0.0"
   cfg.port = Number(idx > 0 ? String(cfg.listen).slice(idx + 1) : cfg.listen) || 8317
-  return cfg
+  return cfg as Config
 }

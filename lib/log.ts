@@ -1,10 +1,11 @@
-import { mkdirSync, readFileSync, writeFileSync, renameSync, existsSync, appendFileSync } from "node:fs"
+import { mkdirSync, appendFileSync } from "node:fs"
 import { join } from "node:path"
+import type { Logger } from "./types.ts"
 
-export function create_logger(log_dir) {
+export function create_logger(log_dir: string): Logger {
   mkdirSync(log_dir, { recursive: true })
   const file = join(log_dir, "kiro2api.log")
-  const write = (level, message) => {
+  const write = (level: string, message: string) => {
     const line = `${new Date().toISOString()} ${level} ${message}\n`
     try {
       appendFileSync(file, line)

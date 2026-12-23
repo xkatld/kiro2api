@@ -1,6 +1,7 @@
-import { DatabaseSync } from "node:sqlite"
+import { Database } from "bun:sqlite"
 import { existsSync, mkdirSync, readFileSync, readdirSync } from "node:fs"
 import { dirname, join } from "node:path"
+import type { Config } from "./types.ts"
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS accounts (
@@ -119,9 +120,9 @@ CREATE TABLE IF NOT EXISTS settings (
 );
 `
 
-export function open_db(file) {
+export function open_db(file: string): Database {
   mkdirSync(dirname(file), { recursive: true })
-  const db = new DatabaseSync(file)
+  const db = new Database(file)
   db.exec("PRAGMA journal_mode = WAL")
   db.exec("PRAGMA synchronous = NORMAL")
   db.exec("PRAGMA busy_timeout = 5000")
@@ -129,11 +130,11 @@ export function open_db(file) {
   return db
 }
 
-function count(db, table) {
-  return db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get().n
+function count(db: Database, table: string): number {
+  return (db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number }).n
 }
 
-function read_json(file) {
+function read_json(file: string): any {
   try {
     return JSON.parse(readFileSync(file, "utf8"))
   } catch {
@@ -141,7 +142,7 @@ function read_json(file) {
   }
 }
 
-function tx(db, fn) {
+function tx(db: Database, fn: () => void) {
   db.exec("BEGIN")
   try {
     fn()
@@ -152,9 +153,9 @@ function tx(db, fn) {
   }
 }
 
-export function migrate_from_files(db, config) {
+export function migrate_from_files(db: Database, config: Config): string[] {
   const data_dir = config.data_dir
-  const done = []
+  const done: string[] = []
 
   if (count(db, "accounts") === 0) {
     const file = join(data_dir, "accounts.json")
@@ -257,7 +258,7 @@ export function migrate_from_files(db, config) {
     if (existsSync(file)) {
       const raw = read_json(file)
       if (raw) {
-        const total = (b) => [Number(b?.total) || 0, Number(b?.ok) || 0, Number(b?.errors) || 0, Number(b?.input_tokens) || 0, Number(b?.output_tokens) || 0]
+        const total = (b: any) => [Number(b?.total) || 0, Number(b?.ok) || 0, Number(b?.errors) || 0, Number(b?.input_tokens) || 0, Number(b?.output_tokens) || 0]
         tx(db, () => {
           db.prepare(
             `INSERT OR REPLACE INTO stats_totals (id, started_at, total, ok, errors, input_tokens, output_tokens)

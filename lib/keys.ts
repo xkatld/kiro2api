@@ -1,17 +1,19 @@
 import { randomBytes } from "node:crypto"
+import type { Database } from "bun:sqlite"
+import type { ApiKey } from "./types.ts"
 
 const UPSERT_SQL = `INSERT OR REPLACE INTO keys (id, name, key, enabled, created_at, last_used_at, rpm, daily_limit, concurrency, models_json, requests, errors)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 
-function new_secret() {
+function new_secret(): string {
   return "sk-kiro-" + randomBytes(24).toString("hex")
 }
 
-function new_id() {
+function new_id(): string {
   return "k" + randomBytes(4).toString("hex")
 }
 
-function row_to_key(row) {
+function row_to_key(row: any): ApiKey {
   return {
     id: row.id,
     name: row.name,
@@ -29,11 +31,16 @@ function row_to_key(row) {
 }
 
 export class Keys {
-  constructor(db) {
+  db: Database
+  upsert_stmt: ReturnType<Database["prepare"]>
+  delete_stmt: ReturnType<Database["prepare"]>
+  keys: ApiKey[]
+
+  constructor(db: Database) {
     this.db = db
     this.upsert_stmt = db.prepare(UPSERT_SQL)
     this.delete_stmt = db.prepare("DELETE FROM keys WHERE id = ?")
-    this.keys = db.prepare("SELECT * FROM keys ORDER BY created_at ASC").all().map(row_to_key)
+    this.keys = (db.prepare("SELECT * FROM keys ORDER BY created_at ASC").all() as any[]).map(row_to_key)
   }
 
   flush() {}
@@ -42,7 +49,7 @@ export class Keys {
 
   flush_now() {}
 
-  save(record) {
+  save(record: ApiKey) {
     this.upsert_stmt.run(
       record.id,
       record.name ?? "",
@@ -59,24 +66,25 @@ export class Keys {
     )
   }
 
-  list() {
+  list(): ApiKey[] {
     return this.keys
   }
 
-  get(id) {
+  get(id: string): ApiKey | null {
     return this.keys.find((k) => k.id === id) ?? null
   }
 
-  find(secret) {
+  find(secret: string | undefined): ApiKey | null {
     if (!secret) return null
     const found = this.keys.find((k) => k.key === secret)
     if (!found || !found.enabled) return null
     return found
   }
 
-  create({ name, rpm, daily_limit, concurrency, models }) {
+  create(input: { name?: unknown; rpm?: unknown; daily_limit?: unknown; concurrency?: unknown; models?: unknown }): ApiKey {
+    const { name, rpm, daily_limit, concurrency, models } = input
     const now = Date.now()
-    const record = {
+    const record: ApiKey = {
       id: new_id(),
       name: String(name ?? "").trim() || "default",
       key: new_secret(),
@@ -95,7 +103,7 @@ export class Keys {
     return record
   }
 
-  patch(id, fields) {
+  patch(id: string, fields: any): ApiKey | null {
     const record = this.get(id)
     if (!record) return null
     if (typeof fields.name === "string" && fields.name.trim()) record.name = fields.name.trim()
@@ -108,7 +116,7 @@ export class Keys {
     return record
   }
 
-  rotate(id) {
+  rotate(id: string): ApiKey | null {
     const record = this.get(id)
     if (!record) return null
     record.key = new_secret()
@@ -116,7 +124,7 @@ export class Keys {
     return record
   }
 
-  remove(id) {
+  remove(id: string): boolean {
     const idx = this.keys.findIndex((k) => k.id === id)
     if (idx < 0) return false
     this.keys.splice(idx, 1)
@@ -124,7 +132,7 @@ export class Keys {
     return true
   }
 
-  touch(id, { ok, ts = Date.now() }) {
+  touch(id: string, { ok, ts = Date.now() }: { ok: boolean; ts?: number }): ApiKey | null {
     const record = this.get(id)
     if (!record) return null
     record.requests = (record.requests ?? 0) + 1

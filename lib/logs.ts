@@ -1,8 +1,27 @@
+import type { Database } from "bun:sqlite"
+import type { LogEntry } from "./types.ts"
+
 const INSERT_SQL = `INSERT INTO request_logs (ts, key_id, key_name, account_id, account_name, model, requested_model, status, ok, input_tokens, output_tokens, duration_ms, error, payload_json)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 
+export type LogQuery = {
+  page?: number
+  page_size?: number
+  status?: string
+  model?: string
+  account?: string
+  key_id?: string
+  search?: string
+}
+
 export class RequestLogs {
-  constructor(db, keep_days = 14) {
+  db: Database
+  keep_days: number
+  insert_stmt: ReturnType<Database["prepare"]>
+  clear_stmt: ReturnType<Database["prepare"]>
+  cleanup_stmt: ReturnType<Database["prepare"]>
+
+  constructor(db: Database, keep_days = 14) {
     this.db = db
     this.keep_days = keep_days
     this.insert_stmt = db.prepare(INSERT_SQL)
@@ -10,7 +29,7 @@ export class RequestLogs {
     this.cleanup_stmt = db.prepare("DELETE FROM request_logs WHERE ts < ?")
   }
 
-  append(entry) {
+  append(entry: LogEntry) {
     try {
       this.insert_stmt.run(
         Number(entry.ts) || Date.now(),
@@ -31,9 +50,9 @@ export class RequestLogs {
     } catch {}
   }
 
-  query({ page = 1, page_size = 20, status = "", model = "", account = "", key_id = "", search = "" } = {}) {
-    const where = []
-    const params = []
+  query({ page = 1, page_size = 20, status = "", model = "", account = "", key_id = "", search = "" }: LogQuery = {}) {
+    const where: string[] = []
+    const params: (string | number)[] = []
     if (status === "ok") where.push("ok = 1")
     if (status === "error") where.push("ok = 0")
     if (model) {
@@ -54,12 +73,12 @@ export class RequestLogs {
       params.push("%" + needle.replace(/[\\%_]/g, (c) => "\\" + c) + "%")
     }
     const clause = where.length ? "WHERE " + where.join(" AND ") : ""
-    const total = this.db.prepare(`SELECT COUNT(*) AS n FROM request_logs ${clause}`).get(...params).n
+    const total = (this.db.prepare(`SELECT COUNT(*) AS n FROM request_logs ${clause}`).get(...params) as { n: number }).n
     const start = (Math.max(1, page) - 1) * page_size
     const rows = this.db
       .prepare(`SELECT payload_json FROM request_logs ${clause} ORDER BY ts DESC, id DESC LIMIT ? OFFSET ?`)
-      .all(...params, page_size, start)
-    const items = []
+      .all(...params, page_size, start) as { payload_json: string }[]
+    const items: LogEntry[] = []
     for (const row of rows) {
       try {
         items.push(JSON.parse(row.payload_json))
