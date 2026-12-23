@@ -11,6 +11,7 @@ import { RateLimiter } from "./lib/ratelimit.mjs"
 import { Proxies, install_proxy_fetch } from "./lib/proxies.mjs"
 import { create_plugin } from "./lib/plugin.mjs"
 import { open_db, migrate_from_files } from "./lib/db.mjs"
+import { Settings } from "./lib/settings.mjs"
 import { session_of } from "./lib/auth.mjs"
 import * as api from "./lib/api.mjs"
 import { error_body, handle_messages, handle_models, read_body, send_json } from "./lib/proxy.mjs"
@@ -96,6 +97,11 @@ async function handle_api(ctx, req, res, url) {
   }
   if (path === "/api/logs" && method === "GET") return api.api_logs(ctx, url.searchParams, res)
   if (path === "/api/logs" && method === "DELETE") return api.api_logs_clear(ctx, res)
+  if (path === "/api/admin" && method === "GET") return api.api_admin_view(ctx, res)
+  if (path === "/api/admin" && method === "PUT") {
+    const body = await json_body(req)
+    return api.api_admin_update(ctx, body, res)
+  }
   if (path === "/api/proxies" && method === "GET") return api.api_proxies(ctx, res)
   if (path === "/api/proxies" && method === "POST") {
     const body = await json_body(req)
@@ -135,6 +141,8 @@ const config = load_config()
 const log = create_logger(config.log_dir)
 const db = open_db(config.db_file)
 const migrated = migrate_from_files(db, config)
+const settings = new Settings(db)
+settings.apply_to_config(config)
 const store = new Store(db)
 const stats = new Stats(db)
 const keys = new Keys(db)
@@ -143,7 +151,7 @@ const limiter = new RateLimiter(config, stats)
 const proxies = new Proxies(db)
 install_proxy_fetch()
 const plugin = await create_plugin({ store, log })
-const ctx = { config, log, store, stats, keys, logs, limiter, plugin, proxies }
+const ctx = { config, log, store, stats, keys, logs, limiter, plugin, proxies, settings }
 proxies.rebind(store)
 
 const server = createServer(async (req, res) => {
