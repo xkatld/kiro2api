@@ -1,0 +1,8 @@
+listen: "0.0.0.0:8317"
+data_dir: "./data"
+log_dir: "./logs"
+web_dir: "./web/dist"
+api_keys: []
+max_retries: 3
+cooldown_seconds: 60
+request_timeout_seconds: 600

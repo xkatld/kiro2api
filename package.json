@@ -1,0 +1,11 @@
+{
+  "name": "kiro2api",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "web:dev": "pnpm --dir web dev",
+    "web:build": "pnpm --dir web build"
+  }
+}
