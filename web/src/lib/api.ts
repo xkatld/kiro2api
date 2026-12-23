@@ -61,6 +61,7 @@ export type Account = {
   cooldown_until: number
   full: boolean
   stats: AccountStats
+  proxy: { proxy_id: string; url: string } | null
 }
 
 export type AccountsPage = {
@@ -332,4 +333,40 @@ export function mask_key(key: string) {
   if (!key) return ''
   if (key.length <= 16) return key
   return `${key.slice(0, 12)}...${key.slice(-4)}`
+}
+
+export type ProxyItem = {
+  id: string
+  url: string
+  ok: boolean
+  latency_ms: number
+  error: string
+  tested_at: number
+  created_at: number
+  bindings: number
+}
+
+export async function fetch_proxies() {
+  const { data } = await api.get<{ items: ProxyItem[] }>('/api/proxies')
+  return data
+}
+
+export async function add_proxies(text: string) {
+  const { data } = await api.post<{ added: ProxyItem[]; invalid: string[] }>('/api/proxies', { text })
+  return data
+}
+
+export async function delete_proxy(id: string) {
+  const { data } = await api.delete<{ ok: boolean }>(`/api/proxies/${id}`)
+  return data
+}
+
+export async function test_proxies() {
+  const { data } = await api.post<{ items: ProxyItem[] }>('/api/proxies/test', null, { timeout: 60000 })
+  return data
+}
+
+export async function test_proxy(id: string) {
+  const { data } = await api.post<{ proxy: ProxyItem }>(`/api/proxies/${id}/test`, null, { timeout: 30000 })
+  return data
 }

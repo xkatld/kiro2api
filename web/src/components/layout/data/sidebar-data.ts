@@ -6,6 +6,7 @@ import {
   Settings,
   KeyRound,
   ScrollText,
+  Globe,
 } from 'lucide-react'
 import { type SidebarData } from '../types'
 
@@ -45,6 +46,11 @@ export const sidebarData: SidebarData = {
           title: '日志',
           url: '/logs',
           icon: ScrollText,
+        },
+        {
+          title: '代理',
+          url: '/proxies',
+          icon: Globe,
         },
         {
           title: '模型',

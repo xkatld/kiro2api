@@ -7,5 +7,8 @@
     "start": "node server.mjs",
     "web:dev": "pnpm --dir web dev",
     "web:build": "pnpm --dir web build"
+  },
+  "dependencies": {
+    "undici": "^8.14.1"
   }
 }

@@ -111,6 +111,20 @@ export function accounts_columns(actions: AccountActions): ColumnDef<Account>[] 
       },
     },
     {
+      id: 'proxy',
+      header: '出口',
+      cell: ({ row }) => {
+        const proxy = row.original.proxy
+        if (!proxy)
+          return <span className='text-xs text-muted-foreground'>直连</span>
+        return (
+          <code className='rounded bg-muted px-1.5 py-0.5 font-mono text-xs'>
+            {proxy.url.replace(/^https?:\/\//, '')}
+          </code>
+        )
+      },
+    },
+    {
       id: 'expires',
       header: '过期时间',
       cell: ({ row }) => {
