@@ -6,3 +6,16 @@ api_keys: []
 max_retries: 3
 cooldown_seconds: 60
 request_timeout_seconds: 600
+admin_user: "admin"
+admin_password: "kiro2api"
+session_secret: "change-this-secret"
+session_hours: 72
+refresh_interval_minutes: 30
+log_keep_days: 14
+key_default_rpm: 0
+key_default_daily: 0
+key_default_concurrency: 0
+model_aliases:
+  - "claude-sonnet-4-5:auto"
+  - "claude-sonnet-4:auto"
+  - "claude-opus-4:auto"

@@ -5,9 +5,13 @@ import { load_config } from "./lib/config.mjs"
 import { create_logger } from "./lib/log.mjs"
 import { Store } from "./lib/store.mjs"
 import { Stats } from "./lib/stats.mjs"
+import { Keys } from "./lib/keys.mjs"
+import { RequestLogs } from "./lib/logs.mjs"
+import { RateLimiter } from "./lib/ratelimit.mjs"
 import { create_plugin } from "./lib/plugin.mjs"
+import { session_of } from "./lib/auth.mjs"
 import * as api from "./lib/api.mjs"
-import { check_api_key, error_body, handle_messages, handle_models, read_body, send_json } from "./lib/proxy.mjs"
+import { error_body, handle_messages, handle_models, read_body, send_json } from "./lib/proxy.mjs"
 
 const MIME = {
   ".html": "text/html; charset=utf-8",
@@ -50,7 +54,7 @@ function serve_static(ctx, req, res, pathname) {
   if (!existsSync(file) || statSync(file).isDirectory()) file = resolve(root, "index.html")
   if (!existsSync(file)) {
     res.writeHead(404, { "content-type": "text/plain; charset=utf-8" })
-    return res.end("web ui is not built: run pnpm --dir web build")
+    return res.end("web ui is not built")
   }
   const stat = statSync(file)
   res.writeHead(200, {
@@ -64,6 +68,16 @@ function serve_static(ctx, req, res, pathname) {
 async function handle_api(ctx, req, res, url) {
   const path = url.pathname
   const method = req.method
+  if (path === "/api/login" && method === "POST") {
+    const body = await json_body(req)
+    return api.api_login(ctx, req, body, res)
+  }
+  if (path === "/api/logout" && method === "POST") return api.api_logout(ctx, req, res)
+  const session = session_of(ctx.config, req)
+  if (!session) return send_json(res, 401, { error: "unauthorized" })
+  req.session = session
+  if (path === "/api/me" && method === "GET") return api.api_me(ctx, req, res)
+  if (path === "/api/config" && method === "GET") return api.api_config_view(ctx, res)
   if (path === "/api/overview" && method === "GET") return api.api_overview(ctx, res)
   if (path === "/api/accounts" && method === "GET") return api.api_accounts(ctx, url.searchParams, res)
   if (path === "/api/accounts/import" && method === "POST") {
@@ -73,15 +87,32 @@ async function handle_api(ctx, req, res, url) {
   if (path === "/api/accounts/refresh" && method === "POST") return api.api_usage_refresh_all(ctx, res)
   if (path === "/api/models" && method === "GET") return api.api_models(ctx, res)
   if (path === "/api/stats" && method === "GET") return api.api_stats(ctx, url.searchParams, res)
-  const match = /^\/api\/accounts\/([^/]+)(\/refresh)?$/.exec(path)
-  if (match) {
-    const id = decodeURIComponent(match[1])
-    if (match[2] && method === "POST") return api.api_usage_refresh(ctx, id, res)
+  if (path === "/api/keys" && method === "GET") return api.api_keys(ctx, url.searchParams, res)
+  if (path === "/api/keys" && method === "POST") {
+    const body = await json_body(req)
+    return api.api_key_create(ctx, body, res)
+  }
+  if (path === "/api/logs" && method === "GET") return api.api_logs(ctx, url.searchParams, res)
+  if (path === "/api/logs" && method === "DELETE") return api.api_logs_clear(ctx, res)
+  const account = /^\/api\/accounts\/([^/]+)(\/refresh)?$/.exec(path)
+  if (account) {
+    const id = decodeURIComponent(account[1])
+    if (account[2] && method === "POST") return api.api_usage_refresh(ctx, id, res)
     if (method === "PATCH") {
       const body = await json_body(req)
       return api.api_account_patch(ctx, id, body, res)
     }
     if (method === "DELETE") return api.api_account_delete(ctx, id, res)
+  }
+  const key = /^\/api\/keys\/([^/]+)(\/rotate)?$/.exec(path)
+  if (key) {
+    const id = decodeURIComponent(key[1])
+    if (key[2] && method === "POST") return api.api_key_rotate(ctx, id, res)
+    if (method === "PATCH") {
+      const body = await json_body(req)
+      return api.api_key_patch(ctx, id, body, res)
+    }
+    if (method === "DELETE") return api.api_key_delete(ctx, id, res)
   }
   send_json(res, 404, { error: "not found" })
 }
@@ -90,21 +121,20 @@ const config = load_config()
 const log = create_logger(config.log_dir)
 const store = new Store(config.data_dir)
 const stats = new Stats(config.data_dir)
+const keys = new Keys(config.data_dir)
+const logs = new RequestLogs(config.log_dir, config.log_keep_days)
+const limiter = new RateLimiter(config, stats)
 const plugin = await create_plugin({ store, log })
-const ctx = { config, log, store, stats, plugin }
+const ctx = { config, log, store, stats, keys, logs, limiter, plugin }
 
 const server = createServer(async (req, res) => {
   try {
     const url = new URL(req.url, "http://localhost")
     const path = url.pathname
-    if (path === "/v1/messages" && req.method === "POST") {
-      if (!check_api_key(config, req)) return send_json(res, 401, error_body(401, null, "invalid api key"))
-      return await handle_messages(ctx, req, res)
-    }
-    if (path === "/v1/models" && req.method === "GET") {
-      if (!check_api_key(config, req)) return send_json(res, 401, error_body(401, null, "invalid api key"))
-      return await handle_models(ctx, req, res)
-    }
+    if (path === "/v1/messages" && req.method === "POST") return await handle_messages(ctx, req, res)
+    if (path === "/v1/models" && req.method === "GET") return await handle_models(ctx, req, res)
+    if (path === "/health" && req.method === "GET") return send_json(res, 200, { ok: true })
+    if (path === "/v1" || path.startsWith("/v1/")) return send_json(res, 404, error_body(404, null, `unsupported endpoint ${path}`))
     if (path.startsWith("/api/")) return await handle_api(ctx, req, res, url)
     return serve_static(ctx, req, res, path)
   } catch (e) {
@@ -114,14 +144,45 @@ const server = createServer(async (req, res) => {
   }
 })
 
+if (config.config_warning) log.warn(config.config_warning)
+if (config.admin_password === "kiro2api") log.warn("admin_password is the default value; change it in config.yaml")
+if (config.session_secret === "change-this-secret") log.warn("session_secret is the default value; change it in config.yaml")
+
 server.listen(config.port, config.host, () => {
   log.info(`kiro2api listening on ${config.host}:${config.port}`)
   process.stdout.write(`kiro2api listening on http://${config.host}:${config.port}\n`)
 })
 
+if (config.refresh_interval_minutes > 0) {
+  setInterval(
+    () => {
+      api.refresh_all_accounts(ctx).catch((e) => log.error(e?.message ?? String(e)))
+    },
+    config.refresh_interval_minutes * 60_000
+  ).unref?.()
+}
+
+setInterval(() => logs.cleanup(), 3600_000).unref?.()
+
+function flush_all() {
+  try {
+    store.flush_now()
+  } catch {}
+  try {
+    keys.flush_now()
+  } catch {}
+  try {
+    stats.flush_now()
+  } catch {}
+}
+
+process.on("exit", flush_all)
+
 process.on("SIGINT", () => {
+  flush_all()
   server.close(() => process.exit(0))
 })
 process.on("SIGTERM", () => {
+  flush_all()
   server.close(() => process.exit(0))
 })
