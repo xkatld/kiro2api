@@ -13,7 +13,7 @@ export const sidebarData: SidebarData = {
   user: {
     name: 'kiro2api',
     email: '本地面板',
-    avatar: '/avatars/shadcn.jpg',
+    avatar: '',
   },
   teams: [
     {
@@ -24,7 +24,7 @@ export const sidebarData: SidebarData = {
   ],
   navGroups: [
     {
-      title: 'General',
+      title: '导航',
       items: [
         {
           title: '概览',
@@ -54,7 +54,7 @@ export const sidebarData: SidebarData = {
       ],
     },
     {
-      title: 'Other',
+      title: '其他',
       items: [
         {
           title: '设置',

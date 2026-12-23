@@ -1,7 +1,14 @@
 import { type ColumnDef } from '@tanstack/react-table'
+import { AlertCircle } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@/components/ui/tooltip'
 import { DataTableColumnHeader } from '@/components/data-table'
 import { type Account, format_time } from '@/lib/api'
+import { cn } from '@/lib/utils'
 import { AccountRowActions } from './account-row-actions'
 import { AccountUsageCell } from './account-usage'
 
@@ -12,12 +19,18 @@ export type AccountActions = {
   on_delete: (account: Account) => void
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000
+
 function state_of(account: Account) {
-  if (!account.enabled) return { label: '已禁用', variant: 'outline' as const }
-  if (account.state === 'expired') return { label: '已过期', variant: 'destructive' as const }
-  if (account.cooldown_until > Date.now()) return { label: '冷却中', variant: 'secondary' as const }
-  if (account.full) return { label: '额度用尽', variant: 'secondary' as const }
-  return { label: '正常', variant: 'default' as const }
+  if (!account.enabled)
+    return { label: '已禁用', className: 'border-transparent bg-muted text-muted-foreground' }
+  if (account.state === 'expired')
+    return { label: '已过期', className: 'border-transparent bg-destructive/10 text-destructive' }
+  if (account.cooldown_until > Date.now())
+    return { label: '冷却中', className: 'border-transparent bg-amber-500/10 text-amber-600 dark:text-amber-400' }
+  if (account.full)
+    return { label: '额度用尽', className: 'border-transparent bg-orange-500/10 text-orange-600 dark:text-orange-400' }
+  return { label: '正常', className: 'border-transparent bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' }
 }
 
 export function accounts_columns(actions: AccountActions): ColumnDef<Account>[] {
@@ -30,15 +43,27 @@ export function accounts_columns(actions: AccountActions): ColumnDef<Account>[] 
       cell: ({ row }) => {
         const account = row.original
         return (
-          <div className='flex flex-col gap-0.5'>
-            <span className='max-w-56 truncate font-medium'>
-              {account.account_id}
-            </span>
-            <span className='text-xs text-muted-foreground'>
-              {[account.login_provider, account.region, account.plan]
-                .filter(Boolean)
-                .join(' · ') || account.id}
-            </span>
+          <div className='flex items-center gap-1.5'>
+            <div className='flex flex-col gap-0.5'>
+              <span className='max-w-56 truncate font-medium'>
+                {account.account_id}
+              </span>
+              <span className='text-xs text-muted-foreground'>
+                {[account.login_provider, account.region, account.plan]
+                  .filter(Boolean)
+                  .join(' · ') || account.id}
+              </span>
+            </div>
+            {account.error && (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <AlertCircle className='size-4 shrink-0 text-destructive' />
+                </TooltipTrigger>
+                <TooltipContent className='max-w-80'>
+                  {account.error}
+                </TooltipContent>
+              </Tooltip>
+            )}
           </div>
         )
       },
@@ -49,7 +74,11 @@ export function accounts_columns(actions: AccountActions): ColumnDef<Account>[] 
       header: '状态',
       cell: ({ row }) => {
         const state = state_of(row.original)
-        return <Badge variant={state.variant}>{state.label}</Badge>
+        return (
+          <Badge variant='outline' className={state.className}>
+            {state.label}
+          </Badge>
+        )
       },
     },
     {
@@ -66,8 +95,15 @@ export function accounts_columns(actions: AccountActions): ColumnDef<Account>[] 
         const stats = row.original.stats
         return (
           <div className='flex flex-col text-sm'>
-            <span>{stats.requests ?? 0}</span>
-            <span className='text-xs text-muted-foreground'>
+            <span className='tabular-nums'>{stats.requests ?? 0}</span>
+            <span
+              className={cn(
+                'text-xs tabular-nums',
+                (stats.errors ?? 0) > 0
+                  ? 'text-destructive'
+                  : 'text-muted-foreground'
+              )}
+            >
               {stats.errors ?? 0} 个错误
             </span>
           </div>
@@ -77,11 +113,20 @@ export function accounts_columns(actions: AccountActions): ColumnDef<Account>[] 
     {
       id: 'expires',
       header: '过期时间',
-      cell: ({ row }) => (
-        <span className='whitespace-nowrap text-xs text-muted-foreground'>
-          {format_time(row.original.expires)}
-        </span>
-      ),
+      cell: ({ row }) => {
+        const expires = row.original.expires
+        const soon = expires > 0 && expires - Date.now() < 3 * DAY_MS
+        return (
+          <span
+            className={cn(
+              'whitespace-nowrap text-xs',
+              soon ? 'font-medium text-amber-600 dark:text-amber-400' : 'text-muted-foreground'
+            )}
+          >
+            {format_time(expires)}
+          </span>
+        )
+      },
     },
     {
       id: 'actions',

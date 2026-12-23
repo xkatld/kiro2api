@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { Plus, Search as SearchIcon } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { toast } from 'sonner'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { ConfigDrawer } from '@/components/config-drawer'
@@ -10,7 +10,8 @@ import { ProfileDropdown } from '@/components/profile-dropdown'
 import { Search } from '@/components/search'
 import { ThemeSwitch } from '@/components/theme-switch'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import { SearchInput } from '@/components/search-input'
+import { useDebouncedValue } from '@/hooks/use-debounced-value'
 import {
   delete_key,
   fetch_keys,
@@ -27,10 +28,11 @@ export function Keys() {
   const [search, set_search] = useState('')
   const [create_open, set_create_open] = useState(false)
   const [deleting, set_deleting] = useState<ApiKey | null>(null)
+  const debounced_search = useDebouncedValue(search)
 
-  const { data, refetch, isFetching } = useQuery({
-    queryKey: ['keys', page, page_size, search],
-    queryFn: () => fetch_keys({ page, page_size, search }),
+  const { data, refetch, isFetching, isPending } = useQuery({
+    queryKey: ['keys', page, page_size, debounced_search],
+    queryFn: () => fetch_keys({ page, page_size, search: debounced_search }),
   })
 
   const patch = useMutation({
@@ -83,18 +85,14 @@ export function Keys() {
         </div>
 
         <div className='flex flex-wrap items-center gap-2'>
-          <div className='relative w-full max-w-xs'>
-            <SearchIcon className='absolute inset-s-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground' />
-            <Input
-              value={search}
-              onChange={(e) => {
-                set_search(e.target.value)
-                set_page(1)
-              }}
-              placeholder='搜索密钥'
-              className='ps-8'
-            />
-          </div>
+          <SearchInput
+            value={search}
+            on_change={(value) => {
+              set_search(value)
+              set_page(1)
+            }}
+            placeholder='搜索密钥'
+          />
           <span className='text-sm text-muted-foreground'>
             {data?.total ?? 0} 个密钥
           </span>
@@ -106,6 +104,7 @@ export function Keys() {
           page={page}
           page_size={page_size}
           loading={isFetching}
+          first_loading={isPending}
           on_page={set_page}
           on_page_size={(size) => {
             set_page_size(size)

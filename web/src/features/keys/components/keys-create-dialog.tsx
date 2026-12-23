@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
-import { Copy } from 'lucide-react'
+import { Copy, TriangleAlert } from 'lucide-react'
 import { toast } from 'sonner'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -32,7 +33,7 @@ export function KeysCreateDialog({ open, onOpenChange, onDone }: CreateDialogPro
   const mutation = useMutation({
     mutationFn: () =>
       create_key({
-        name,
+        name: name.trim(),
         rpm: Number(rpm) || 0,
         daily_limit: Number(daily) || 0,
         concurrency: Number(concurrency) || 0,
@@ -53,6 +54,9 @@ export function KeysCreateDialog({ open, onOpenChange, onDone }: CreateDialogPro
     if (!next) {
       set_created(null)
       set_name('')
+      set_rpm('0')
+      set_daily('0')
+      set_concurrency('0')
       set_models('')
     }
     onOpenChange(next)
@@ -70,9 +74,15 @@ export function KeysCreateDialog({ open, onOpenChange, onDone }: CreateDialogPro
 
         {created ? (
           <div className='space-y-3'>
-            <Label>新密钥</Label>
+            <Alert>
+              <TriangleAlert />
+              <AlertTitle>请立即复制保存</AlertTitle>
+              <AlertDescription>
+                关闭对话框后仍可在列表中复制，但建议现在保存到客户端配置。
+              </AlertDescription>
+            </Alert>
             <div className='flex items-center gap-2'>
-              <code className='flex-1 break-all rounded bg-muted px-2 py-1.5 text-xs'>
+              <code className='flex-1 break-all rounded bg-muted px-2 py-1.5 font-mono text-xs'>
                 {created.key}
               </code>
               <Button
@@ -101,16 +111,30 @@ export function KeysCreateDialog({ open, onOpenChange, onDone }: CreateDialogPro
             <div className='grid grid-cols-3 gap-2'>
               <div className='space-y-2'>
                 <Label htmlFor='key-rpm'>每分钟请求</Label>
-                <Input id='key-rpm' value={rpm} onChange={(e) => set_rpm(e.target.value)} />
+                <Input
+                  id='key-rpm'
+                  type='number'
+                  min={0}
+                  value={rpm}
+                  onChange={(e) => set_rpm(e.target.value)}
+                />
               </div>
               <div className='space-y-2'>
                 <Label htmlFor='key-daily'>每日次数</Label>
-                <Input id='key-daily' value={daily} onChange={(e) => set_daily(e.target.value)} />
+                <Input
+                  id='key-daily'
+                  type='number'
+                  min={0}
+                  value={daily}
+                  onChange={(e) => set_daily(e.target.value)}
+                />
               </div>
               <div className='space-y-2'>
                 <Label htmlFor='key-conc'>并发</Label>
                 <Input
                   id='key-conc'
+                  type='number'
+                  min={0}
                   value={concurrency}
                   onChange={(e) => set_concurrency(e.target.value)}
                 />
@@ -122,7 +146,7 @@ export function KeysCreateDialog({ open, onOpenChange, onDone }: CreateDialogPro
                 id='key-models'
                 value={models}
                 onChange={(e) => set_models(e.target.value)}
-                placeholder='auto, claude-sonnet-4-5'
+                placeholder='留空允许全部，逗号分隔指定模型'
               />
             </div>
           </div>
@@ -133,7 +157,10 @@ export function KeysCreateDialog({ open, onOpenChange, onDone }: CreateDialogPro
             关闭
           </Button>
           {!created && (
-            <Button onClick={() => mutation.mutate()} disabled={mutation.isPending}>
+            <Button
+              onClick={() => mutation.mutate()}
+              disabled={!name.trim() || mutation.isPending}
+            >
               {mutation.isPending ? '创建中...' : '创建'}
             </Button>
           )}

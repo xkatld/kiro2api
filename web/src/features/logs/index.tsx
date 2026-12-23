@@ -1,6 +1,15 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { ChevronLeft, ChevronRight, Search as SearchIcon, Trash2 } from 'lucide-react'
+import {
+  type ColumnDef,
+  type PaginationState,
+  type Updater,
+  flexRender,
+  getCoreRowModel,
+  getPaginationRowModel,
+  useReactTable,
+} from '@tanstack/react-table'
+import { RefreshCw, ScrollText, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { ConfigDrawer } from '@/components/config-drawer'
@@ -8,10 +17,18 @@ import { Header } from '@/components/layout/header'
 import { Main } from '@/components/layout/main'
 import { ProfileDropdown } from '@/components/profile-dropdown'
 import { Search } from '@/components/search'
+import { SearchInput } from '@/components/search-input'
 import { ThemeSwitch } from '@/components/theme-switch'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { Label } from '@/components/ui/label'
 import {
   Select,
   SelectContent,
@@ -19,6 +36,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { Switch } from '@/components/ui/switch'
 import {
   Table,
   TableBody,
@@ -27,25 +45,42 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { clear_logs, fetch_logs, format_number, format_time } from '@/lib/api'
-
-const PAGE_SIZE = 20
+import {
+  DataTablePagination,
+  TableEmpty,
+  TableSkeleton,
+} from '@/components/data-table'
+import { useDebouncedValue } from '@/hooks/use-debounced-value'
+import {
+  clear_logs,
+  fetch_logs,
+  format_duration,
+  format_number,
+  format_time,
+  type LogEntry,
+} from '@/lib/api'
+import { cn } from '@/lib/utils'
 
 export function Logs() {
   const [page, set_page] = useState(1)
+  const [page_size, set_page_size] = useState(20)
   const [status, set_status] = useState('all')
   const [search, set_search] = useState('')
+  const [auto_refresh, set_auto_refresh] = useState(true)
   const [clear_open, set_clear_open] = useState(false)
+  const [error_entry, set_error_entry] = useState<LogEntry | null>(null)
+  const debounced_search = useDebouncedValue(search)
 
-  const { data, refetch, isFetching } = useQuery({
-    queryKey: ['logs', page, status, search],
+  const { data, refetch, isFetching, isPending } = useQuery({
+    queryKey: ['logs', page, page_size, status, debounced_search],
     queryFn: () =>
       fetch_logs({
         page,
-        page_size: PAGE_SIZE,
+        page_size,
         status: status === 'all' ? '' : status,
-        search,
+        search: debounced_search,
       }),
+    refetchInterval: auto_refresh ? 15_000 : false,
   })
 
   const clear = useMutation({
@@ -59,7 +94,130 @@ export function Logs() {
   })
 
   const total = data?.total ?? 0
-  const total_pages = Math.max(1, Math.ceil(total / PAGE_SIZE))
+
+  const columns = useMemo<ColumnDef<LogEntry>[]>(
+    () => [
+      {
+        id: 'time',
+        header: '时间',
+        cell: ({ row }) => (
+          <span className='whitespace-nowrap text-xs text-muted-foreground'>
+            {format_time(row.original.ts)}
+          </span>
+        ),
+      },
+      {
+        id: 'state',
+        header: '状态',
+        cell: ({ row }) => (
+          <Badge
+            variant='outline'
+            className={
+              row.original.ok
+                ? 'border-transparent bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                : 'border-transparent bg-destructive/10 text-destructive'
+            }
+          >
+            {row.original.ok ? '成功' : `失败 ${row.original.status}`}
+          </Badge>
+        ),
+      },
+      {
+        id: 'key',
+        header: '密钥',
+        cell: ({ row }) => (
+          <span className='block max-w-32 truncate text-xs'>
+            {row.original.key_name || '-'}
+          </span>
+        ),
+      },
+      {
+        id: 'account',
+        header: '账号',
+        cell: ({ row }) => (
+          <span className='block max-w-40 truncate text-xs'>
+            {row.original.account_name || '-'}
+          </span>
+        ),
+      },
+      {
+        id: 'model',
+        header: '模型',
+        cell: ({ row }) => (
+          <span className='block max-w-40 truncate text-xs'>
+            {row.original.model || '-'}
+          </span>
+        ),
+      },
+      {
+        id: 'tokens',
+        header: () => <div className='text-end'>Token</div>,
+        cell: ({ row }) => (
+          <div className='text-end text-xs tabular-nums'>
+            {format_number(
+              (row.original.input_tokens ?? 0) +
+                (row.original.output_tokens ?? 0)
+            )}
+          </div>
+        ),
+      },
+      {
+        id: 'duration',
+        header: () => <div className='text-end'>耗时</div>,
+        cell: ({ row }) => (
+          <div className='text-end text-xs tabular-nums'>
+            {format_duration(row.original.duration_ms)}
+          </div>
+        ),
+      },
+      {
+        id: 'error',
+        header: '错误',
+        cell: ({ row }) => {
+          const entry = row.original
+          if (!entry.error)
+            return <span className='text-xs text-muted-foreground'>-</span>
+          return (
+            <button
+              type='button'
+              className='block max-w-64 truncate text-start text-xs text-destructive underline-offset-2 hover:underline'
+              onClick={() => set_error_entry(entry)}
+            >
+              {entry.error}
+            </button>
+          )
+        },
+      },
+    ],
+    []
+  )
+
+  const pagination: PaginationState = {
+    pageIndex: Math.max(0, page - 1),
+    pageSize: page_size,
+  }
+
+  const on_pagination_change = (updater: Updater<PaginationState>) => {
+    const next = typeof updater === 'function' ? updater(pagination) : updater
+    if (next.pageSize !== page_size) {
+      set_page_size(next.pageSize)
+      set_page(1)
+    }
+    if (next.pageIndex + 1 !== page) set_page(next.pageIndex + 1)
+  }
+
+  // eslint-disable-next-line react-hooks/incompatible-library
+  const table = useReactTable({
+    data: data?.items ?? [],
+    columns,
+    state: { pagination },
+    manualPagination: true,
+    pageCount: Math.max(1, Math.ceil(total / page_size)),
+    rowCount: total,
+    onPaginationChange: on_pagination_change,
+    getCoreRowModel: getCoreRowModel(),
+    getPaginationRowModel: getPaginationRowModel(),
+  })
 
   return (
     <>
@@ -78,30 +236,50 @@ export function Logs() {
               最近的请求记录，含账号、模型、Token 与耗时
             </p>
           </div>
-          <Button
-            variant='outline'
-            size='sm'
-            onClick={() => set_clear_open(true)}
-            disabled={!total}
-          >
-            <Trash2 />
-            清空日志
-          </Button>
+          <div className='flex items-center gap-3'>
+            <div className='flex items-center gap-2'>
+              <Switch
+                id='logs-auto-refresh'
+                checked={auto_refresh}
+                onCheckedChange={set_auto_refresh}
+              />
+              <Label
+                htmlFor='logs-auto-refresh'
+                className='text-sm font-normal text-muted-foreground'
+              >
+                自动刷新
+              </Label>
+            </div>
+            <Button
+              variant='outline'
+              size='sm'
+              onClick={() => refetch()}
+              disabled={isFetching}
+            >
+              <RefreshCw className={isFetching ? 'animate-spin' : ''} />
+              刷新
+            </Button>
+            <Button
+              variant='outline'
+              size='sm'
+              onClick={() => set_clear_open(true)}
+              disabled={!total}
+            >
+              <Trash2 />
+              清空日志
+            </Button>
+          </div>
         </div>
 
         <div className='flex flex-wrap items-center gap-2'>
-          <div className='relative w-full max-w-xs'>
-            <SearchIcon className='absolute inset-s-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground' />
-            <Input
-              value={search}
-              onChange={(e) => {
-                set_search(e.target.value)
-                set_page(1)
-              }}
-              placeholder='搜索模型、密钥、账号'
-              className='ps-8'
-            />
-          </div>
+          <SearchInput
+            value={search}
+            on_change={(value) => {
+              set_search(value)
+              set_page(1)
+            }}
+            placeholder='搜索模型、密钥、账号'
+          />
           <Select
             value={status}
             onValueChange={(value) => {
@@ -121,94 +299,78 @@ export function Logs() {
           <span className='text-sm text-muted-foreground'>{total} 条记录</span>
         </div>
 
-        <div className={isFetching ? 'opacity-60' : ''}>
-          <div className='overflow-hidden rounded-md border'>
+        <div className='flex flex-1 flex-col gap-4'>
+          <div
+            className={cn(
+              'overflow-hidden rounded-md border',
+              isFetching && !isPending && 'opacity-60'
+            )}
+          >
             <Table>
               <TableHeader>
-                <TableRow>
-                  <TableHead>时间</TableHead>
-                  <TableHead>状态</TableHead>
-                  <TableHead>密钥</TableHead>
-                  <TableHead>账号</TableHead>
-                  <TableHead>模型</TableHead>
-                  <TableHead className='text-end'>Token</TableHead>
-                  <TableHead className='text-end'>耗时</TableHead>
-                  <TableHead>错误</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {(data?.items ?? []).length ? (
-                  (data?.items ?? []).map((entry, index) => (
-                    <TableRow key={`${entry.ts}-${index}`}>
-                      <TableCell className='whitespace-nowrap text-xs'>
-                        {format_time(entry.ts)}
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant={entry.ok ? 'default' : 'destructive'}>
-                          {entry.status}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className='max-w-32 truncate text-xs'>
-                        {entry.key_name || '-'}
-                      </TableCell>
-                      <TableCell className='max-w-40 truncate text-xs'>
-                        {entry.account_name || '-'}
-                      </TableCell>
-                      <TableCell className='max-w-40 truncate text-xs'>
-                        {entry.model || '-'}
-                      </TableCell>
-                      <TableCell className='whitespace-nowrap text-end text-xs'>
-                        {format_number((entry.input_tokens ?? 0) + (entry.output_tokens ?? 0))}
-                      </TableCell>
-                      <TableCell className='whitespace-nowrap text-end text-xs'>
-                        {entry.duration_ms} ms
-                      </TableCell>
-                      <TableCell className='max-w-64 truncate text-xs text-muted-foreground'>
-                        {entry.error || '-'}
-                      </TableCell>
-                    </TableRow>
-                  ))
-                ) : (
-                  <TableRow>
-                    <TableCell
-                      colSpan={8}
-                      className='h-24 text-center text-muted-foreground'
-                    >
-                      {isFetching ? '加载中...' : '暂无日志'}
-                    </TableCell>
+                {table.getHeaderGroups().map((header_group) => (
+                  <TableRow key={header_group.id} className='hover:bg-transparent'>
+                    {header_group.headers.map((header) => (
+                      <TableHead key={header.id} className='bg-muted/50'>
+                        {header.isPlaceholder
+                          ? null
+                          : flexRender(
+                              header.column.columnDef.header,
+                              header.getContext()
+                            )}
+                      </TableHead>
+                    ))}
                   </TableRow>
-                )}
-              </TableBody>
+                ))}
+              </TableHeader>
+              {isPending ? (
+                <TableSkeleton rows={10} columns={columns.length} />
+              ) : table.getRowModel().rows.length ? (
+                <TableBody>
+                  {table.getRowModel().rows.map((row) => (
+                    <TableRow key={row.id}>
+                      {row.getVisibleCells().map((cell) => (
+                        <TableCell key={cell.id}>
+                          {flexRender(
+                            cell.column.columnDef.cell,
+                            cell.getContext()
+                          )}
+                        </TableCell>
+                      ))}
+                    </TableRow>
+                  ))}
+                </TableBody>
+              ) : (
+                <TableEmpty
+                  columns={columns.length}
+                  icon={ScrollText}
+                  text='暂无日志'
+                />
+              )}
             </Table>
           </div>
-
-          <div className='mt-4 flex items-center justify-between'>
-            <span className='text-sm text-muted-foreground'>
-              第 {page} / {total_pages} 页
-            </span>
-            <div className='flex items-center gap-2'>
-              <Button
-                variant='outline'
-                size='sm'
-                onClick={() => set_page((p) => Math.max(1, p - 1))}
-                disabled={page <= 1}
-              >
-                <ChevronLeft />
-                上一页
-              </Button>
-              <Button
-                variant='outline'
-                size='sm'
-                onClick={() => set_page((p) => Math.min(total_pages, p + 1))}
-                disabled={page >= total_pages}
-              >
-                下一页
-                <ChevronRight />
-              </Button>
-            </div>
-          </div>
+          <DataTablePagination table={table} className='mt-auto' />
         </div>
       </Main>
+
+      <Dialog
+        open={!!error_entry}
+        onOpenChange={(open) => {
+          if (!open) set_error_entry(null)
+        }}
+      >
+        <DialogContent className='sm:max-w-xl'>
+          <DialogHeader>
+            <DialogTitle>错误详情</DialogTitle>
+            <DialogDescription>
+              {error_entry ? `${format_time(error_entry.ts)} · ${error_entry.model || '未知模型'} · HTTP ${error_entry.status}` : ''}
+            </DialogDescription>
+          </DialogHeader>
+          <pre className='max-h-80 overflow-auto rounded-md bg-muted p-3 text-xs break-all whitespace-pre-wrap'>
+            {error_entry?.error}
+          </pre>
+        </DialogContent>
+      </Dialog>
 
       <ConfirmDialog
         open={clear_open}

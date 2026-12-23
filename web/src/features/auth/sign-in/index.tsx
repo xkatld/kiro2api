@@ -1,6 +1,10 @@
 import { useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
+import { CircleAlert, Loader2 } from 'lucide-react'
 import { login } from '@/lib/api'
+import { Logo } from '@/assets/logo'
+import { PasswordInput } from '@/components/password-input'
+import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import {
   Card,
@@ -34,9 +38,12 @@ export function SignIn() {
   }
 
   return (
-    <div className='flex min-h-svh items-center justify-center p-4'>
+    <div className='flex min-h-svh items-center justify-center bg-muted/40 p-4'>
       <Card className='w-full max-w-sm'>
-        <CardHeader>
+        <CardHeader className='items-center text-center'>
+          <div className='mx-auto flex size-12 items-center justify-center rounded-xl bg-primary text-primary-foreground'>
+            <Logo className='size-6' />
+          </div>
           <CardTitle className='text-2xl'>kiro2api</CardTitle>
           <CardDescription>登录管理面板</CardDescription>
         </CardHeader>
@@ -49,22 +56,28 @@ export function SignIn() {
                 value={username}
                 onChange={(e) => set_username(e.target.value)}
                 autoComplete='username'
+                autoFocus
                 required
               />
             </div>
             <div className='space-y-2'>
               <Label htmlFor='password'>密码</Label>
-              <Input
+              <PasswordInput
                 id='password'
-                type='password'
                 value={password}
                 onChange={(e) => set_password(e.target.value)}
                 autoComplete='current-password'
                 required
               />
             </div>
-            {error && <p className='text-sm text-destructive'>{error}</p>}
+            {error && (
+              <Alert variant='destructive'>
+                <CircleAlert />
+                <AlertDescription>{error}</AlertDescription>
+              </Alert>
+            )}
             <Button type='submit' className='w-full' disabled={loading}>
+              {loading && <Loader2 className='animate-spin' />}
               {loading ? '登录中...' : '登录'}
             </Button>
           </form>

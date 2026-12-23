@@ -86,9 +86,7 @@ export function NavUser({ user }: NavUserProps) {
             <DropdownMenuItem
               variant='destructive'
               onClick={async () => {
-                try {
-                  await logout()
-                } catch {}
+                await logout().catch(() => undefined)
                 window.location.href = '/sign-in'
               }}
             >

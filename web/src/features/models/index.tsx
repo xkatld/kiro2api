@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { type ColumnDef, flexRender, getCoreRowModel, getPaginationRowModel, useReactTable } from '@tanstack/react-table'
-import { RefreshCw } from 'lucide-react'
+import { Boxes, RefreshCw } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -13,20 +13,37 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { ConfigDrawer } from '@/components/config-drawer'
-import { DataTablePagination } from '@/components/data-table'
+import {
+  DataTablePagination,
+  TableEmpty,
+  TableSkeleton,
+} from '@/components/data-table'
 import { Header } from '@/components/layout/header'
 import { Main } from '@/components/layout/main'
 import { ProfileDropdown } from '@/components/profile-dropdown'
 import { Search } from '@/components/search'
+import { SearchInput } from '@/components/search-input'
 import { ThemeSwitch } from '@/components/theme-switch'
 import { fetch_models, format_number, type ModelItem } from '@/lib/api'
+import { cn } from '@/lib/utils'
 
 export function Models() {
   const [page_size, set_page_size] = useState(10)
-  const { data, refetch, isFetching } = useQuery({
+  const [search, set_search] = useState('')
+  const { data, refetch, isFetching, isPending } = useQuery({
     queryKey: ['models'],
     queryFn: fetch_models,
   })
+
+  const items = useMemo(() => {
+    const all = data?.items ?? []
+    const q = search.trim().toLowerCase()
+    if (!q) return all
+    return all.filter(
+      (m) =>
+        m.id.toLowerCase().includes(q) || m.name.toLowerCase().includes(q)
+    )
+  }, [data, search])
 
   const columns = useMemo<ColumnDef<ModelItem>[]>(
     () => [
@@ -44,13 +61,21 @@ export function Models() {
       },
       {
         id: 'context',
-        header: '上下文',
-        cell: ({ row }) => format_number(row.original.context),
+        header: () => <div className='text-end'>上下文</div>,
+        cell: ({ row }) => (
+          <div className='text-end tabular-nums'>
+            {format_number(row.original.context)}
+          </div>
+        ),
       },
       {
         id: 'output',
-        header: '输出',
-        cell: ({ row }) => format_number(row.original.output),
+        header: () => <div className='text-end'>输出</div>,
+        cell: ({ row }) => (
+          <div className='text-end tabular-nums'>
+            {format_number(row.original.output)}
+          </div>
+        ),
       },
       {
         id: 'features',
@@ -59,17 +84,22 @@ export function Models() {
           <div className='flex flex-wrap gap-1'>
             {row.original.reasoning && <Badge variant='secondary'>推理</Badge>}
             {row.original.attachment && <Badge variant='secondary'>图片</Badge>}
-            {row.original.variants.length > 0 && (
-              <Badge variant='outline'>{row.original.variants.join('/')}</Badge>
-            )}
+            {row.original.variants.map((v) => (
+              <Badge key={v} variant='outline'>
+                {v}
+              </Badge>
+            ))}
           </div>
         ),
       },
       {
         id: 'rate',
-        header: '倍率',
-        cell: ({ row }) =>
-          row.original.rate != null ? `${row.original.rate}x` : '-',
+        header: () => <div className='text-end'>倍率</div>,
+        cell: ({ row }) => (
+          <div className='text-end tabular-nums'>
+            {row.original.rate != null ? `${row.original.rate}x` : '-'}
+          </div>
+        ),
       },
     ],
     []
@@ -77,7 +107,7 @@ export function Models() {
 
   // eslint-disable-next-line react-hooks/incompatible-library
   const table = useReactTable({
-    data: data?.items ?? [],
+    data: items,
     columns,
     state: { pagination: { pageIndex: 0, pageSize: page_size } },
     onPaginationChange: (updater) => {
@@ -104,9 +134,7 @@ export function Models() {
         <div className='flex flex-wrap items-end justify-between gap-2'>
           <div>
             <h2 className='text-2xl font-bold tracking-tight'>模型</h2>
-            <p className='text-muted-foreground'>
-              已连接账号可用的模型
-            </p>
+            <p className='text-muted-foreground'>已连接账号可用的模型</p>
           </div>
           <Button
             variant='outline'
@@ -119,13 +147,29 @@ export function Models() {
           </Button>
         </div>
 
-        <div className='overflow-hidden rounded-md border'>
+        <div className='flex flex-wrap items-center gap-2'>
+          <SearchInput
+            value={search}
+            on_change={set_search}
+            placeholder='搜索模型'
+          />
+          <span className='text-sm text-muted-foreground'>
+            {items.length} 个模型
+          </span>
+        </div>
+
+        <div
+          className={cn(
+            'overflow-hidden rounded-md border',
+            isFetching && !isPending && 'opacity-60'
+          )}
+        >
           <Table>
             <TableHeader>
               {table.getHeaderGroups().map((header_group) => (
-                <TableRow key={header_group.id}>
+                <TableRow key={header_group.id} className='hover:bg-transparent'>
                   {header_group.headers.map((header) => (
-                    <TableHead key={header.id}>
+                    <TableHead key={header.id} className='bg-muted/50'>
                       {header.isPlaceholder
                         ? null
                         : flexRender(
@@ -137,9 +181,11 @@ export function Models() {
                 </TableRow>
               ))}
             </TableHeader>
-            <TableBody>
-              {table.getRowModel().rows.length ? (
-                table.getRowModel().rows.map((row) => (
+            {isPending ? (
+              <TableSkeleton rows={6} columns={columns.length} />
+            ) : table.getRowModel().rows.length ? (
+              <TableBody>
+                {table.getRowModel().rows.map((row) => (
                   <TableRow key={row.id}>
                     {row.getVisibleCells().map((cell) => (
                       <TableCell key={cell.id}>
@@ -150,18 +196,15 @@ export function Models() {
                       </TableCell>
                     ))}
                   </TableRow>
-                ))
-              ) : (
-                <TableRow>
-                  <TableCell
-                    colSpan={columns.length}
-                    className='h-24 text-center text-muted-foreground'
-                  >
-                    暂无模型
-                  </TableCell>
-                </TableRow>
-              )}
-            </TableBody>
+                ))}
+              </TableBody>
+            ) : (
+              <TableEmpty
+                columns={columns.length}
+                icon={Boxes}
+                text={search ? '没有匹配的模型' : '暂无模型，先导入账号'}
+              />
+            )}
           </Table>
         </div>
         <DataTablePagination table={table} className='mt-auto' />

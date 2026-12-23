@@ -36,7 +36,16 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { DataTablePagination } from '@/components/data-table'
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@/components/ui/tooltip'
+import {
+  DataTablePagination,
+  TableEmpty,
+  TableSkeleton,
+} from '@/components/data-table'
 
 type KeysTableProps = {
   data: ApiKey[]
@@ -44,11 +53,17 @@ type KeysTableProps = {
   page: number
   page_size: number
   loading: boolean
+  first_loading: boolean
   on_page: (page: number) => void
   on_page_size: (size: number) => void
   on_toggle: (key: ApiKey) => void
   on_rotate: (key: ApiKey) => void
   on_delete: (key: ApiKey) => void
+}
+
+function copy_key(key: string) {
+  navigator.clipboard?.writeText(key)
+  toast.success('已复制密钥')
 }
 
 export function KeysTable({
@@ -57,6 +72,7 @@ export function KeysTable({
   page,
   page_size,
   loading,
+  first_loading,
   on_page,
   on_page_size,
   on_toggle,
@@ -69,39 +85,42 @@ export function KeysTable({
         accessorKey: 'name',
         header: '名称',
         cell: ({ row }) => (
-          <div className='flex flex-col gap-0.5'>
-            <span className='font-medium'>{row.original.name}</span>
-            <span className='text-xs text-muted-foreground'>{row.original.id}</span>
-          </div>
+          <span className='font-medium'>{row.original.name}</span>
         ),
       },
       {
         id: 'key',
         header: '密钥',
         cell: ({ row }) => (
-          <div className='flex items-center gap-2'>
-            <code className='rounded bg-muted px-1.5 py-0.5 text-xs'>
-              {mask_key(row.original.key)}
-            </code>
-            <Button
-              variant='ghost'
-              size='icon'
-              className='h-6 w-6'
-              onClick={() => {
-                navigator.clipboard?.writeText(row.original.key)
-                toast.success('已复制密钥')
-              }}
-            >
-              <Copy className='h-3.5 w-3.5' />
-            </Button>
-          </div>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button
+                type='button'
+                className='flex items-center gap-1.5 rounded text-muted-foreground hover:text-foreground'
+                onClick={() => copy_key(row.original.key)}
+              >
+                <code className='rounded bg-muted px-1.5 py-0.5 font-mono text-xs'>
+                  {mask_key(row.original.key)}
+                </code>
+                <Copy className='size-3.5' />
+              </button>
+            </TooltipTrigger>
+            <TooltipContent>点击复制完整密钥</TooltipContent>
+          </Tooltip>
         ),
       },
       {
         id: 'state',
         header: '状态',
         cell: ({ row }) => (
-          <Badge variant={row.original.enabled ? 'default' : 'outline'}>
+          <Badge
+            variant='outline'
+            className={
+              row.original.enabled
+                ? 'border-transparent bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                : 'border-transparent bg-muted text-muted-foreground'
+            }
+          >
             {row.original.enabled ? '启用' : '禁用'}
           </Badge>
         ),
@@ -112,13 +131,13 @@ export function KeysTable({
         cell: ({ row }) => {
           const k = row.original
           const parts = [
-            k.rpm ? `${k.rpm} rpm` : '',
-            k.daily_limit ? `${k.daily_limit}/day` : '',
-            k.concurrency ? `${k.concurrency} conc` : '',
+            k.rpm ? `${k.rpm} 次/分` : '',
+            k.daily_limit ? `${k.daily_limit} 次/日` : '',
+            k.concurrency ? `并发 ${k.concurrency}` : '',
           ].filter(Boolean)
           return (
             <span className='text-xs text-muted-foreground'>
-              {parts.length ? parts.join(' · ') : '不限'}
+              {parts.length ? parts.join(' · ') : '默认'}
             </span>
           )
         },
@@ -126,19 +145,37 @@ export function KeysTable({
       {
         id: 'models',
         header: '模型',
-        cell: ({ row }) => (
-          <span className='text-xs text-muted-foreground'>
-            {row.original.models.length ? row.original.models.join(', ') : '全部'}
-          </span>
-        ),
+        cell: ({ row }) => {
+          const models = row.original.models
+          if (!models.length)
+            return <span className='text-xs text-muted-foreground'>全部</span>
+          const text = models.join(', ')
+          return (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <span className='block max-w-44 truncate text-xs text-muted-foreground'>
+                  {text}
+                </span>
+              </TooltipTrigger>
+              <TooltipContent className='max-w-80'>{text}</TooltipContent>
+            </Tooltip>
+          )
+        },
       },
       {
         id: 'requests',
         header: '请求',
         cell: ({ row }) => (
           <div className='flex flex-col text-sm'>
-            <span>{row.original.requests}</span>
-            <span className='text-xs text-muted-foreground'>
+            <span className='tabular-nums'>{row.original.requests}</span>
+            <span
+              className={cn(
+                'text-xs tabular-nums',
+                row.original.errors > 0
+                  ? 'text-destructive'
+                  : 'text-muted-foreground'
+              )}
+            >
               {row.original.errors} 个错误
             </span>
           </div>
@@ -160,6 +197,7 @@ export function KeysTable({
           <DropdownMenu modal={false}>
             <DropdownMenuTrigger asChild>
               <Button variant='ghost' className='h-8 w-8 p-0'>
+                <span className='sr-only'>打开菜单</span>
                 <MoreHorizontal className='h-4 w-4' />
               </Button>
             </DropdownMenuTrigger>
@@ -176,12 +214,7 @@ export function KeysTable({
                 <RefreshCw />
                 轮换密钥
               </DropdownMenuItem>
-              <DropdownMenuItem
-                onClick={() => {
-                  navigator.clipboard?.writeText(row.original.key)
-                  toast.success('已复制密钥')
-                }}
-              >
+              <DropdownMenuItem onClick={() => copy_key(row.original.key)}>
                 <Copy />
                 复制密钥
               </DropdownMenuItem>
@@ -226,13 +259,18 @@ export function KeysTable({
 
   return (
     <div className='flex flex-1 flex-col gap-4'>
-      <div className={cn('overflow-hidden rounded-md border', loading && 'opacity-60')}>
+      <div
+        className={cn(
+          'overflow-hidden rounded-md border',
+          loading && !first_loading && 'opacity-60'
+        )}
+      >
         <Table>
           <TableHeader>
             {table.getHeaderGroups().map((header_group) => (
-              <TableRow key={header_group.id}>
+              <TableRow key={header_group.id} className='hover:bg-transparent'>
                 {header_group.headers.map((header) => (
-                  <TableHead key={header.id} className='bg-background'>
+                  <TableHead key={header.id} className='bg-muted/50'>
                     {header.isPlaceholder
                       ? null
                       : flexRender(header.column.columnDef.header, header.getContext())}
@@ -241,28 +279,27 @@ export function KeysTable({
               </TableRow>
             ))}
           </TableHeader>
-          <TableBody>
-            {table.getRowModel().rows.length ? (
-              table.getRowModel().rows.map((row) => (
+          {first_loading ? (
+            <TableSkeleton rows={page_size > 10 ? 10 : page_size} columns={columns.length} />
+          ) : table.getRowModel().rows.length ? (
+            <TableBody>
+              {table.getRowModel().rows.map((row) => (
                 <TableRow key={row.id}>
                   {row.getVisibleCells().map((cell) => (
-                    <TableCell key={cell.id} className='bg-background'>
+                    <TableCell key={cell.id}>
                       {flexRender(cell.column.columnDef.cell, cell.getContext())}
                     </TableCell>
                   ))}
                 </TableRow>
-              ))
-            ) : (
-              <TableRow>
-                <TableCell
-                  colSpan={columns.length}
-                  className='h-24 text-center text-muted-foreground'
-                >
-                  {loading ? '加载中...' : '暂无密钥，先创建一个'}
-                </TableCell>
-              </TableRow>
-            )}
-          </TableBody>
+              ))}
+            </TableBody>
+          ) : (
+            <TableEmpty
+              columns={columns.length}
+              icon={KeyRound}
+              text='暂无密钥，先创建一个'
+            />
+          )}
         </Table>
       </div>
       <DataTablePagination table={table} className='mt-auto' />

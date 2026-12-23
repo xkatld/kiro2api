@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { Upload } from 'lucide-react'
 import { toast } from 'sonner'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -101,13 +102,16 @@ export function AccountsImportDialog({
             <div className='max-h-40 space-y-1 overflow-y-auto rounded-md border p-2 text-xs'>
               {results.map((r, i) => (
                 <div key={i} className='flex items-start gap-2'>
-                  <span
+                  <Badge
+                    variant='outline'
                     className={
-                      r.ok ? 'text-emerald-600' : 'text-destructive'
+                      r.ok
+                        ? 'border-transparent bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                        : 'border-transparent bg-destructive/10 text-destructive'
                     }
                   >
                     {r.ok ? '成功' : '失败'}
-                  </span>
+                  </Badge>
                   <span className='break-all'>
                     {r.ok ? r.account_id : `${r.account_id || '未知'} ${r.error ?? ''}`}
                   </span>

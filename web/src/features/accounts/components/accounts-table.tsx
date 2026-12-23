@@ -7,6 +7,7 @@ import {
   getSortedRowModel,
   useReactTable,
 } from '@tanstack/react-table'
+import { Users } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { type Account } from '@/lib/api'
 import {
@@ -17,7 +18,11 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { DataTablePagination } from '@/components/data-table'
+import {
+  DataTablePagination,
+  TableEmpty,
+  TableSkeleton,
+} from '@/components/data-table'
 import { accounts_columns, type AccountActions } from './accounts-columns'
 
 type AccountsTableProps = AccountActions & {
@@ -26,6 +31,7 @@ type AccountsTableProps = AccountActions & {
   page: number
   page_size: number
   loading: boolean
+  first_loading: boolean
   on_page: (page: number) => void
   on_page_size: (size: number) => void
 }
@@ -36,6 +42,7 @@ export function AccountsTable({
   page,
   page_size,
   loading,
+  first_loading,
   on_page,
   on_page_size,
   on_refresh,
@@ -78,18 +85,18 @@ export function AccountsTable({
       <div
         className={cn(
           'overflow-hidden rounded-md border',
-          loading && 'opacity-60'
+          loading && !first_loading && 'opacity-60'
         )}
       >
         <Table>
           <TableHeader>
             {table.getHeaderGroups().map((header_group) => (
-              <TableRow key={header_group.id} className='group/row'>
+              <TableRow key={header_group.id} className='hover:bg-transparent'>
                 {header_group.headers.map((header) => (
                   <TableHead
                     key={header.id}
                     colSpan={header.colSpan}
-                    className='bg-background'
+                    className='bg-muted/50'
                   >
                     {header.isPlaceholder
                       ? null
@@ -102,12 +109,14 @@ export function AccountsTable({
               </TableRow>
             ))}
           </TableHeader>
-          <TableBody>
-            {table.getRowModel().rows?.length ? (
-              table.getRowModel().rows.map((row) => (
-                <TableRow key={row.id} className='group/row'>
+          {first_loading ? (
+            <TableSkeleton rows={page_size > 10 ? 10 : page_size} columns={columns.length} />
+          ) : table.getRowModel().rows.length ? (
+            <TableBody>
+              {table.getRowModel().rows.map((row) => (
+                <TableRow key={row.id}>
                   {row.getVisibleCells().map((cell) => (
-                    <TableCell key={cell.id} className='bg-background'>
+                    <TableCell key={cell.id}>
                       {flexRender(
                         cell.column.columnDef.cell,
                         cell.getContext()
@@ -115,18 +124,15 @@ export function AccountsTable({
                     </TableCell>
                   ))}
                 </TableRow>
-              ))
-            ) : (
-              <TableRow>
-                <TableCell
-                  colSpan={columns.length}
-                  className='h-24 text-center text-muted-foreground'
-                >
-                  {loading ? '加载中...' : '暂无账号，导入 JSON 添加'}
-                </TableCell>
-              </TableRow>
-            )}
-          </TableBody>
+              ))}
+            </TableBody>
+          ) : (
+            <TableEmpty
+              columns={columns.length}
+              icon={Users}
+              text='暂无账号，导入 JSON 添加'
+            />
+          )}
         </Table>
       </div>
       <DataTablePagination table={table} className='mt-auto' />

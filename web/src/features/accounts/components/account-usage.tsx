@@ -21,8 +21,12 @@ export function AccountUsageCell({ account }: { account: Account }) {
           <div className='h-1.5 w-full overflow-hidden rounded-full bg-muted'>
             <div
               className={cn(
-                'h-full rounded-full',
-                w.used >= 100 ? 'bg-destructive' : 'bg-primary'
+                'h-full rounded-full transition-[width]',
+                w.used >= 100
+                  ? 'bg-destructive'
+                  : w.used >= 80
+                    ? 'bg-amber-500'
+                    : 'bg-emerald-500'
               )}
               style={{ width: `${Math.min(100, Math.max(0, w.used))}%` }}
             />

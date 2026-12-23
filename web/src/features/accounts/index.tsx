@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
-import { RefreshCw, Plus, Search as SearchIcon } from 'lucide-react'
+import { RefreshCw, Plus } from 'lucide-react'
 import { toast } from 'sonner'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { ConfigDrawer } from '@/components/config-drawer'
@@ -8,9 +8,9 @@ import { Header } from '@/components/layout/header'
 import { Main } from '@/components/layout/main'
 import { ProfileDropdown } from '@/components/profile-dropdown'
 import { Search } from '@/components/search'
+import { SearchInput } from '@/components/search-input'
 import { ThemeSwitch } from '@/components/theme-switch'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import {
   Select,
   SelectContent,
@@ -18,6 +18,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { useDebouncedValue } from '@/hooks/use-debounced-value'
 import {
   delete_account,
   fetch_accounts,
@@ -29,6 +30,13 @@ import {
 import { AccountsImportDialog } from './components/accounts-import-dialog'
 import { AccountsTable } from './components/accounts-table'
 
+function match_status(account: Account, status: string) {
+  if (status === 'disabled') return !account.enabled
+  if (status === 'cooling') return account.enabled && account.cooldown_until > Date.now()
+  if (status === 'full') return account.enabled && account.full
+  return true
+}
+
 export function Accounts() {
   const [page, set_page] = useState(1)
   const [page_size, set_page_size] = useState(10)
@@ -36,17 +44,32 @@ export function Accounts() {
   const [status, set_status] = useState('all')
   const [import_open, set_import_open] = useState(false)
   const [deleting, set_deleting] = useState<Account | null>(null)
+  const debounced_search = useDebouncedValue(search)
+  const client_filter = ['disabled', 'cooling', 'full'].includes(status)
 
-  const { data, refetch, isFetching } = useQuery({
-    queryKey: ['accounts', page, page_size, search, status],
+  const { data, refetch, isFetching, isPending } = useQuery({
+    queryKey: [
+      'accounts',
+      client_filter ? 1 : page,
+      client_filter ? 200 : page_size,
+      debounced_search,
+      client_filter ? 'all' : status,
+    ],
     queryFn: () =>
       fetch_accounts({
-        page,
-        page_size,
-        search,
-        status: status === 'all' ? '' : status,
+        page: client_filter ? 1 : page,
+        page_size: client_filter ? 200 : page_size,
+        search: debounced_search,
+        status: status === 'all' || client_filter ? '' : status,
       }),
   })
+
+  const filtered = client_filter
+    ? (data?.items ?? []).filter((a) => match_status(a, status))
+    : (data?.items ?? [])
+  const items = client_filter
+    ? filtered.slice((page - 1) * page_size, page * page_size)
+    : filtered
 
   const refresh_one = useMutation({
     mutationFn: (account: Account) => refresh_usage(account.id),
@@ -81,16 +104,6 @@ export function Accounts() {
     },
     onError: (error: Error) => toast.error(error.message),
   })
-
-  const on_search = (value: string) => {
-    set_search(value)
-    set_page(1)
-  }
-
-  const on_status = (value: string) => {
-    set_status(value)
-    set_page(1)
-  }
 
   return (
     <>
@@ -129,16 +142,21 @@ export function Accounts() {
         </div>
 
         <div className='flex flex-wrap items-center gap-2'>
-          <div className='relative w-full max-w-xs'>
-            <SearchIcon className='absolute inset-s-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground' />
-            <Input
-              value={search}
-              onChange={(e) => on_search(e.target.value)}
-              placeholder='搜索账号'
-              className='ps-8'
-            />
-          </div>
-          <Select value={status} onValueChange={on_status}>
+          <SearchInput
+            value={search}
+            on_change={(value) => {
+              set_search(value)
+              set_page(1)
+            }}
+            placeholder='搜索账号'
+          />
+          <Select
+            value={status}
+            onValueChange={(value) => {
+              set_status(value)
+              set_page(1)
+            }}
+          >
             <SelectTrigger className='w-40'>
               <SelectValue placeholder='状态' />
             </SelectTrigger>
@@ -146,19 +164,23 @@ export function Accounts() {
               <SelectItem value='all'>全部状态</SelectItem>
               <SelectItem value='ok'>正常</SelectItem>
               <SelectItem value='expired'>已过期</SelectItem>
+              <SelectItem value='cooling'>冷却中</SelectItem>
+              <SelectItem value='full'>额度用尽</SelectItem>
+              <SelectItem value='disabled'>已禁用</SelectItem>
             </SelectContent>
           </Select>
           <span className='text-sm text-muted-foreground'>
-            {data?.total ?? 0} 个账号
+            {client_filter ? `${filtered.length} 个匹配` : `${data?.total ?? 0} 个账号`}
           </span>
         </div>
 
         <AccountsTable
-          data={data?.items ?? []}
-          total={data?.total ?? 0}
+          data={items}
+          total={client_filter ? filtered.length : (data?.total ?? 0)}
           page={page}
           page_size={page_size}
           loading={isFetching}
+          first_loading={isPending}
           on_page={set_page}
           on_page_size={(size) => {
             set_page_size(size)

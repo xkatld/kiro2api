@@ -6,6 +6,7 @@ import {
   Trash2,
   Power,
 } from 'lucide-react'
+import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -58,7 +59,10 @@ export function AccountRowActions({
           重置状态
         </DropdownMenuItem>
         <DropdownMenuItem
-          onClick={() => navigator.clipboard?.writeText(account.id)}
+          onClick={() => {
+            navigator.clipboard?.writeText(account.id)
+            toast.success('已复制账号 ID')
+          }}
         >
           <Copy />
           复制账号 ID
