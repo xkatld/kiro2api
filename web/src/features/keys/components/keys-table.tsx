@@ -46,6 +46,7 @@ import {
   TableEmpty,
   TableSkeleton,
 } from '@/components/data-table'
+import { KeysCards } from './keys-cards'
 
 type KeysTableProps = {
   data: ApiKey[]
@@ -259,9 +260,18 @@ export function KeysTable({
 
   return (
     <div className='flex flex-1 flex-col gap-4'>
+      <div className={cn('md:hidden', loading && !first_loading && 'opacity-60')}>
+        <KeysCards
+          data={data}
+          first_loading={first_loading}
+          on_toggle={on_toggle}
+          on_rotate={on_rotate}
+          on_delete={on_delete}
+        />
+      </div>
       <div
         className={cn(
-          'overflow-hidden rounded-md border',
+          'hidden overflow-hidden rounded-md border md:block',
           loading && !first_loading && 'opacity-60'
         )}
       >

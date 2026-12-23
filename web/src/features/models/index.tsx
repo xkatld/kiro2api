@@ -12,20 +12,18 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { ConfigDrawer } from '@/components/config-drawer'
 import {
   DataTablePagination,
   TableEmpty,
   TableSkeleton,
 } from '@/components/data-table'
 import { Header } from '@/components/layout/header'
+import { HeaderActions } from '@/components/layout/header-actions'
 import { Main } from '@/components/layout/main'
-import { ProfileDropdown } from '@/components/profile-dropdown'
-import { Search } from '@/components/search'
 import { SearchInput } from '@/components/search-input'
-import { ThemeSwitch } from '@/components/theme-switch'
 import { fetch_models, format_number, type ModelItem } from '@/lib/api'
 import { cn } from '@/lib/utils'
+import { ModelsCards } from './components/models-cards'
 
 export function Models() {
   const [page_size, set_page_size] = useState(10)
@@ -124,16 +122,13 @@ export function Models() {
   return (
     <>
       <Header fixed>
-        <Search className='me-auto' />
-        <ThemeSwitch />
-        <ConfigDrawer />
-        <ProfileDropdown />
+        <HeaderActions />
       </Header>
 
       <Main className='flex flex-1 flex-col gap-4 sm:gap-6'>
         <div className='flex flex-wrap items-end justify-between gap-2'>
           <div>
-            <h2 className='text-2xl font-bold tracking-tight'>模型</h2>
+            <h2 className='text-xl font-bold tracking-tight sm:text-2xl'>模型</h2>
             <p className='text-muted-foreground'>已连接账号可用的模型</p>
           </div>
           <Button
@@ -160,7 +155,19 @@ export function Models() {
 
         <div
           className={cn(
-            'overflow-hidden rounded-md border',
+            'md:hidden',
+            isFetching && !isPending && 'opacity-60'
+          )}
+        >
+          <ModelsCards
+            data={table.getRowModel().rows.map((row) => row.original)}
+            first_loading={isPending}
+            empty_text={search ? '没有匹配的模型' : '暂无模型，先导入账号'}
+          />
+        </div>
+        <div
+          className={cn(
+            'hidden overflow-hidden rounded-md border md:block',
             isFetching && !isPending && 'opacity-60'
           )}
         >

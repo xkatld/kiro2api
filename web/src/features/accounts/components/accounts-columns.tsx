@@ -21,7 +21,7 @@ export type AccountActions = {
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
-function state_of(account: Account) {
+export function state_of(account: Account) {
   if (!account.enabled)
     return { label: '已禁用', className: 'border-transparent bg-muted text-muted-foreground' }
   if (account.state === 'expired')

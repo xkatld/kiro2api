@@ -3,12 +3,9 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import { Globe, Plus, RefreshCw, Trash2, Zap } from 'lucide-react'
 import { toast } from 'sonner'
 import { ConfirmDialog } from '@/components/confirm-dialog'
-import { ConfigDrawer } from '@/components/config-drawer'
 import { Header } from '@/components/layout/header'
+import { HeaderActions } from '@/components/layout/header-actions'
 import { Main } from '@/components/layout/main'
-import { ProfileDropdown } from '@/components/profile-dropdown'
-import { Search } from '@/components/search'
-import { ThemeSwitch } from '@/components/theme-switch'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -27,6 +24,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
 import {
   Tooltip,
@@ -125,16 +123,13 @@ export function ProxiesPage() {
   return (
     <>
       <Header fixed>
-        <Search className='me-auto' />
-        <ThemeSwitch />
-        <ConfigDrawer />
-        <ProfileDropdown />
+        <HeaderActions />
       </Header>
 
       <Main className='flex flex-1 flex-col gap-4 sm:gap-6'>
         <div className='flex flex-wrap items-end justify-between gap-2'>
           <div>
-            <h2 className='text-2xl font-bold tracking-tight'>代理</h2>
+            <h2 className='text-xl font-bold tracking-tight sm:text-2xl'>代理</h2>
             <p className='text-muted-foreground'>
               批量添加 http/https 代理，测活后按轮询绑定到可用账号
             </p>
@@ -165,7 +160,84 @@ export function ProxiesPage() {
           )}
         </div>
 
-        <div className='overflow-hidden rounded-md border'>
+        <div className='space-y-3 md:hidden'>
+          {isPending ? (
+            Array.from({ length: 3 }).map((_, i) => (
+              <div key={i} className='rounded-lg border p-3'>
+                <Skeleton className='h-4 w-44' />
+                <Skeleton className='mt-2 h-3 w-28' />
+              </div>
+            ))
+          ) : items.length ? (
+            items.map((item) => (
+              <div key={item.id} className='rounded-lg border bg-card p-3'>
+                <div className='flex items-start justify-between gap-2'>
+                  <code className='truncate rounded bg-muted px-1.5 py-0.5 font-mono text-xs'>
+                    {item.url}
+                  </code>
+                  <div className='flex shrink-0 items-center gap-1'>
+                    {item.ok ? (
+                      <Badge
+                        variant='outline'
+                        className='border-transparent bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                      >
+                        可用
+                      </Badge>
+                    ) : item.tested_at ? (
+                      <Badge
+                        variant='outline'
+                        className='border-transparent bg-destructive/10 text-destructive'
+                      >
+                        不可用
+                      </Badge>
+                    ) : (
+                      <Badge
+                        variant='outline'
+                        className='border-transparent bg-muted text-muted-foreground'
+                      >
+                        未测试
+                      </Badge>
+                    )}
+                  </div>
+                </div>
+                <div className='mt-2 flex items-center justify-between text-xs text-muted-foreground'>
+                  <span className='flex items-center gap-3'>
+                    <LatencyBadge item={item} />
+                    <span>绑定 {item.bindings} 个账号</span>
+                  </span>
+                  <span>{format_time(item.tested_at)}</span>
+                </div>
+                <div className='mt-2 flex items-center justify-end gap-2'>
+                  <Button
+                    variant='outline'
+                    size='sm'
+                    onClick={() => test_one.mutate(item.id)}
+                    disabled={test_one.isPending}
+                  >
+                    <Zap className='size-3.5' />
+                    测活
+                  </Button>
+                  <Button
+                    variant='outline'
+                    size='sm'
+                    className='text-destructive'
+                    onClick={() => set_deleting(item)}
+                  >
+                    <Trash2 className='size-3.5' />
+                    删除
+                  </Button>
+                </div>
+              </div>
+            ))
+          ) : (
+            <div className='flex flex-col items-center gap-2 rounded-lg border py-12 text-center text-sm text-muted-foreground'>
+              <Globe className='size-8 opacity-40' />
+              暂无代理，批量添加后测活即可自动轮询绑定
+            </div>
+          )}
+        </div>
+
+        <div className='hidden overflow-hidden rounded-md border md:block'>
           <Table>
             <TableHeader>
               <TableRow className='hover:bg-transparent'>

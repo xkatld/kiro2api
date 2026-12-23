@@ -12,13 +12,10 @@ import {
 import { RefreshCw, ScrollText, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { ConfirmDialog } from '@/components/confirm-dialog'
-import { ConfigDrawer } from '@/components/config-drawer'
 import { Header } from '@/components/layout/header'
+import { HeaderActions } from '@/components/layout/header-actions'
 import { Main } from '@/components/layout/main'
-import { ProfileDropdown } from '@/components/profile-dropdown'
-import { Search } from '@/components/search'
 import { SearchInput } from '@/components/search-input'
-import { ThemeSwitch } from '@/components/theme-switch'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -60,6 +57,7 @@ import {
   type LogEntry,
 } from '@/lib/api'
 import { cn } from '@/lib/utils'
+import { LogsCards } from './components/logs-cards'
 
 export function Logs() {
   const [page, set_page] = useState(1)
@@ -222,16 +220,13 @@ export function Logs() {
   return (
     <>
       <Header fixed>
-        <Search className='me-auto' />
-        <ThemeSwitch />
-        <ConfigDrawer />
-        <ProfileDropdown />
+        <HeaderActions />
       </Header>
 
       <Main className='flex flex-1 flex-col gap-4 sm:gap-6'>
         <div className='flex flex-wrap items-end justify-between gap-2'>
           <div>
-            <h2 className='text-2xl font-bold tracking-tight'>日志</h2>
+            <h2 className='text-xl font-bold tracking-tight sm:text-2xl'>日志</h2>
             <p className='text-muted-foreground'>
               最近的请求记录，含账号、模型、Token 与耗时
             </p>
@@ -302,7 +297,19 @@ export function Logs() {
         <div className='flex flex-1 flex-col gap-4'>
           <div
             className={cn(
-              'overflow-hidden rounded-md border',
+              'md:hidden',
+              isFetching && !isPending && 'opacity-60'
+            )}
+          >
+            <LogsCards
+              data={data?.items ?? []}
+              first_loading={isPending}
+              on_error={set_error_entry}
+            />
+          </div>
+          <div
+            className={cn(
+              'hidden overflow-hidden rounded-md border md:block',
               isFetching && !isPending && 'opacity-60'
             )}
           >
