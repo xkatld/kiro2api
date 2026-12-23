@@ -1,6 +1,6 @@
 import axios from 'axios'
 
-export const api = axios.create({ baseURL: '/', timeout: 120000 })
+const api = axios.create({ baseURL: '/', timeout: 120000 })
 
 api.interceptors.response.use(
   (response) => response,
@@ -64,7 +64,7 @@ export type Account = {
   proxy: { proxy_id: string; url: string } | null
 }
 
-export type AccountsPage = {
+type AccountsPage = {
   items: Account[]
   total: number
   page: number
@@ -86,7 +86,7 @@ export type ApiKey = {
   errors: number
 }
 
-export type KeysPage = {
+type KeysPage = {
   items: ApiKey[]
   total: number
   page: number
@@ -109,25 +109,11 @@ export type LogEntry = {
   error: string
 }
 
-export type LogsPage = {
+type LogsPage = {
   items: LogEntry[]
   total: number
   page: number
   page_size: number
-}
-
-export type ServerConfig = {
-  listen: string
-  admin_user: string
-  max_retries: number
-  cooldown_seconds: number
-  refresh_interval_minutes: number
-  log_keep_days: number
-  key_default_rpm: number
-  key_default_daily: number
-  key_default_concurrency: number
-  model_aliases: Record<string, string>
-  plugin_version: string
 }
 
 export type DayStats = {
@@ -139,7 +125,7 @@ export type DayStats = {
   output_tokens: number
 }
 
-export type Overview = {
+type Overview = {
   accounts: {
     total: number
     enabled: number
@@ -200,11 +186,6 @@ export async function logout() {
 
 export async function fetch_me() {
   const { data } = await api.get<{ username: string }>('/api/me')
-  return data
-}
-
-export async function fetch_config() {
-  const { data } = await api.get<ServerConfig>('/api/config')
   return data
 }
 
