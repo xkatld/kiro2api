@@ -293,12 +293,6 @@ export async function handle_messages(ctx: Ctx, req: Req, res: Res) {
     return send_json(res, 403, error_body(403, null, `model ${requested_model} is not allowed for this key`))
   }
   const affinity = affinity_of(req, key, parsed)
-  const list = candidates(store, Date.now(), affinity)
-  if (!list.length) {
-    release()
-    record(ctx, { key_id: key.id, key_name: key.name, account_id: "", model, requested_model, status: 503, ok: false, duration_ms: Date.now() - started, error: "no enabled Kiro account is available" })
-    return send_json(res, 503, error_body(503, null, "no enabled Kiro account is available"))
-  }
   const controller = new AbortController()
   let timed_out = false
   timer = setTimeout(() => {
@@ -309,19 +303,47 @@ export async function handle_messages(ctx: Ctx, req: Req, res: Res) {
   res.on("close", () => {
     if (!res.writableEnded) controller.abort()
   })
+  let list = candidates(store, Date.now(), affinity, ctx.concurrency, config)
+  if (!list.length) {
+    if (!candidates(store, Date.now(), affinity).length) {
+      release()
+      record(ctx, { key_id: key.id, key_name: key.name, account_id: "", model, requested_model, status: 503, ok: false, duration_ms: Date.now() - started, error: "no enabled Kiro account is available" })
+      return send_json(res, 503, error_body(503, null, "no enabled Kiro account is available"))
+    }
+    const queue_ms = Math.max(0, Number(config.account_queue_timeout) || 0) * 1000
+    const deadline = Date.now() + queue_ms
+    while (!list.length && Date.now() < deadline && !controller.signal.aborted) {
+      await ctx.concurrency.sleep(200, controller.signal)
+      list = candidates(store, Date.now(), affinity, ctx.concurrency, config)
+    }
+    if (!list.length) {
+      if (!timed_out && !controller.signal.aborted) {
+        release()
+        const message = "account concurrency limit reached, please retry later"
+        res.setHeader("retry-after", "5")
+        record(ctx, { key_id: key.id, key_name: key.name, account_id: "", model, requested_model, status: 429, ok: false, duration_ms: Date.now() - started, error: message, charge: false })
+        return send_json(res, 429, error_body(429, null, message))
+      }
+      release()
+      return
+    }
+  }
   const headers = upstream_headers(req)
   if (!headers["x-magpie-conversation"]) headers["x-magpie-conversation"] = affinity
   let last: Failure | null = null
   for (const account of list.slice(0, config.max_retries)) {
+    if (!ctx.concurrency.try_acquire(account, config)) continue
     let response: Response
     try {
       response = await call_account(ctx, account, headers, raw_body, controller.signal)
     } catch (e: any) {
+      ctx.concurrency.release(account.id)
       if (e?.name === "AbortError") {
         if (timed_out) {
           last = { status: 504, message: "upstream request timed out", wait_ms: 0, account_id: account.id, account_name: account.account_id }
           break
         }
+        release()
         return
       }
       const message = e?.message ?? String(e)
@@ -332,9 +354,15 @@ export async function handle_messages(ctx: Ctx, req: Req, res: Res) {
     }
     if (response.status === 200) {
       store.apply(account.id, { state: "ok", error: "", cooldown_until: 0 }, { requests: (account.stats?.requests ?? 0) + 1, last_used: Date.now() })
-      return pipe_success(ctx, res, response, account, key, model, requested_model, started)
+      try {
+        return await pipe_success(ctx, res, response, account, key, model, requested_model, started)
+      } finally {
+        ctx.concurrency.release(account.id)
+        release()
+      }
     }
     const text = await response.text()
+    ctx.concurrency.release(account.id)
     const message = error_message(text, response.status)
     const wait_ms = retry_after_ms(response.headers)
     last = { status: response.status, message, wait_ms, account_id: account.id, account_name: account.account_id }

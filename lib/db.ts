@@ -11,6 +11,7 @@ CREATE TABLE IF NOT EXISTS accounts (
   enabled INTEGER NOT NULL DEFAULT 1,
   state TEXT NOT NULL DEFAULT 'ok',
   cooldown_until INTEGER NOT NULL DEFAULT 0,
+  concurrency_limit INTEGER NOT NULL DEFAULT 0,
   error TEXT NOT NULL DEFAULT '',
   usage_json TEXT,
   usage_at INTEGER NOT NULL DEFAULT 0,
@@ -127,6 +128,9 @@ export function open_db(file: string): Database {
   db.exec("PRAGMA synchronous = NORMAL")
   db.exec("PRAGMA busy_timeout = 5000")
   db.exec(SCHEMA)
+  try {
+    db.exec("ALTER TABLE accounts ADD COLUMN concurrency_limit INTEGER NOT NULL DEFAULT 0")
+  } catch {}
   return db
 }
 

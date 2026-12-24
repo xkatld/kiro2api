@@ -30,5 +30,11 @@ export class Settings {
     if (password) config.admin_password = password
     const hours = Number(this.get("session_hours"))
     if (Number.isFinite(hours) && hours >= 1) config.session_hours = hours
+    const acc_conc = Number(this.get("account_concurrency"))
+    if (Number.isFinite(acc_conc) && acc_conc >= 1) config.account_concurrency = Math.floor(acc_conc)
+    const queue_timeout = this.get("account_queue_timeout")
+    if (queue_timeout !== null && Number.isFinite(Number(queue_timeout))) {
+      config.account_queue_timeout = Math.max(0, Math.floor(Number(queue_timeout)))
+    }
   }
 }

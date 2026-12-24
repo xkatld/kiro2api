@@ -35,6 +35,7 @@ export function public_account(account: Account) {
     created_at: account.created_at ?? 0,
     updated_at: account.updated_at ?? 0,
     cooldown_until: account.cooldown_until ?? 0,
+    concurrency_limit: account.concurrency_limit ?? 0,
     full: account_full(account),
     stats: account.stats ?? { requests: 0, errors: 0, last_used: 0, last_error: "" },
   }
@@ -111,6 +112,8 @@ export function api_accounts(ctx: Ctx, query: URLSearchParams, res: Res) {
   let items: any[] = ctx.store.list().map((a) => ({
     ...public_account(a),
     proxy: view[a.id] ?? null,
+    active: ctx.concurrency.active_of(a.id),
+    limit: ctx.concurrency.limit_of(a, ctx.config),
   }))
   if (search) items = items.filter((a) => a.account_id.toLowerCase().includes(search) || a.id.toLowerCase().includes(search))
   if (status) items = items.filter((a) => a.state === status)
@@ -221,6 +224,13 @@ export function api_account_patch(ctx: Ctx, id: string, body: any, res: Res) {
     patch.state = "ok"
     patch.error = ""
     patch.cooldown_until = 0
+  }
+  if (body?.concurrency_limit !== undefined) {
+    const value = Number(body.concurrency_limit)
+    if (!Number.isFinite(value) || value < 0 || value > 1000) {
+      return send_json(res, 400, { error: "concurrency_limit must be between 0 and 1000" })
+    }
+    patch.concurrency_limit = Math.floor(value)
   }
   const next = ctx.store.patch(id, patch)
   send_json(res, 200, { account: next ? public_account(next) : null })
@@ -415,6 +425,8 @@ export function api_admin_view(ctx: Ctx, res: Res) {
   send_json(res, 200, {
     username: ctx.config.admin_user,
     session_hours: ctx.config.session_hours,
+    account_concurrency: ctx.config.account_concurrency,
+    account_queue_timeout: ctx.config.account_queue_timeout,
   })
 }
 
@@ -425,11 +437,23 @@ export function api_admin_update(ctx: Ctx, body: any, res: Res) {
   if (!username) return send_json(res, 400, { error: "username required" })
   if (password && password.length < 6) return send_json(res, 400, { error: "password must be at least 6 characters" })
   if (!Number.isFinite(hours) || hours < 1 || hours > 720) return send_json(res, 400, { error: "session_hours must be between 1 and 720" })
+  const account_concurrency = body?.account_concurrency !== undefined ? Number(body.account_concurrency) : ctx.config.account_concurrency
+  const account_queue_timeout = body?.account_queue_timeout !== undefined ? Number(body.account_queue_timeout) : ctx.config.account_queue_timeout
+  if (!Number.isFinite(account_concurrency) || account_concurrency < 1 || account_concurrency > 100) {
+    return send_json(res, 400, { error: "account_concurrency must be between 1 and 100" })
+  }
+  if (!Number.isFinite(account_queue_timeout) || account_queue_timeout < 0 || account_queue_timeout > 300) {
+    return send_json(res, 400, { error: "account_queue_timeout must be between 0 and 300" })
+  }
   const session_hours = Math.floor(hours)
   ctx.settings.set("admin_user", username)
   ctx.config.admin_user = username
   ctx.settings.set("session_hours", String(session_hours))
   ctx.config.session_hours = session_hours
+  ctx.settings.set("account_concurrency", String(Math.floor(account_concurrency)))
+  ctx.config.account_concurrency = Math.floor(account_concurrency)
+  ctx.settings.set("account_queue_timeout", String(Math.floor(account_queue_timeout)))
+  ctx.config.account_queue_timeout = Math.floor(account_queue_timeout)
   if (password) {
     ctx.settings.set("admin_password", password)
     ctx.config.admin_password = password

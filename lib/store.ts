@@ -4,8 +4,8 @@ import type { Account, AccountStats } from "./types.ts"
 
 const AUTH_KEYS = ["access", "refresh", "expires", "profileArn", "region", "profiles", "uid", "accountId", "clientId", "clientSecret", "plan", "loginProvider", "method"]
 
-const UPSERT_SQL = `INSERT OR REPLACE INTO accounts (id, account_id, uid, enabled, state, cooldown_until, error, usage_json, usage_at, created_at, updated_at, auth_json, stats_requests, stats_errors, stats_last_used, stats_last_error)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+const UPSERT_SQL = `INSERT OR REPLACE INTO accounts (id, account_id, uid, enabled, state, cooldown_until, concurrency_limit, error, usage_json, usage_at, created_at, updated_at, auth_json, stats_requests, stats_errors, stats_last_used, stats_last_error)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 
 function row_to_account(row: any): Account {
   return {
@@ -16,6 +16,7 @@ function row_to_account(row: any): Account {
     auth: JSON.parse(row.auth_json || "{}"),
     state: row.state,
     cooldown_until: row.cooldown_until,
+    concurrency_limit: row.concurrency_limit ?? 0,
     error: row.error,
     usage: row.usage_json ? JSON.parse(row.usage_json) : null,
     usage_at: row.usage_at,
@@ -58,6 +59,7 @@ export class Store {
       account.enabled ? 1 : 0,
       account.state ?? "ok",
       Number(account.cooldown_until) || 0,
+      Math.max(0, Number(account.concurrency_limit) || 0),
       account.error ?? "",
       account.usage == null ? null : JSON.stringify(account.usage),
       Number(account.usage_at) || 0,
@@ -111,6 +113,7 @@ export class Store {
       auth,
       state: "ok",
       cooldown_until: 0,
+      concurrency_limit: 0,
       error: "",
       usage: null,
       usage_at: 0,

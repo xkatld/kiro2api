@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto"
 import type { Account, Config } from "./types.ts"
 import type { Store } from "./store.ts"
+import type { AccountLimiter } from "./concurrency.ts"
 
 export function account_full(account: Account | null): boolean {
   const usage = account?.usage
@@ -15,24 +16,40 @@ export function account_usable(account: Account | null, now = Date.now()): boole
   return true
 }
 
-export function candidates(store: Store, now = Date.now(), affinity = ""): Account[] {
-  const list = store
-    .list()
-    .filter((a) => account_usable(a, now))
-    .sort((a, b) => {
-      const fa = account_full(a) ? 1 : 0
-      const fb = account_full(b) ? 1 : 0
-      if (fa !== fb) return fa - fb
-      const la = a.stats?.last_used ?? 0
-      const lb = b.stats?.last_used ?? 0
-      if (la !== lb) return la - lb
-      return (a.stats?.requests ?? 0) - (b.stats?.requests ?? 0)
-    })
-  if (!affinity || list.length < 2) return list
-  const sorted = [...list].sort((a, b) => String(a.id).localeCompare(String(b.id)))
-  const digest = createHash("sha1").update(String(affinity)).digest()
-  const picked = sorted[digest.readUInt32BE(0) % sorted.length]
-  return [picked, ...list.filter((a) => a.id !== picked.id)]
+export function candidates(
+  store: Store,
+  now = Date.now(),
+  affinity = "",
+  limiter?: AccountLimiter,
+  config?: Config
+): Account[] {
+  const usable = store.list().filter((a) => account_usable(a, now))
+  let preferred_id = ""
+  if (affinity && usable.length >= 2) {
+    const sorted = [...usable].sort((a, b) => String(a.id).localeCompare(String(b.id)))
+    const digest = createHash("sha1").update(String(affinity)).digest()
+    preferred_id = sorted[digest.readUInt32BE(0) % sorted.length].id
+  }
+  const list = limiter && config ? usable.filter((a) => limiter.has_slot(a, config)) : usable
+  return list.sort((a, b) => {
+    const fa = account_full(a) ? 1 : 0
+    const fb = account_full(b) ? 1 : 0
+    if (fa !== fb) return fa - fb
+    if (limiter) {
+      const aa = limiter.active_of(a.id)
+      const ab = limiter.active_of(b.id)
+      if (aa !== ab) return aa - ab
+    }
+    if (affinity) {
+      const ma = a.id === preferred_id ? 0 : 1
+      const mb = b.id === preferred_id ? 0 : 1
+      if (ma !== mb) return ma - mb
+    }
+    const la = a.stats?.last_used ?? 0
+    const lb = b.stats?.last_used ?? 0
+    if (la !== lb) return la - lb
+    return (a.stats?.requests ?? 0) - (b.stats?.requests ?? 0)
+  })
 }
 
 export function cooldown_until(config: Config, wait_ms: number): number {

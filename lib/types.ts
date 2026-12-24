@@ -6,6 +6,7 @@ import type { RequestLogs } from "./logs.ts"
 import type { Proxies } from "./proxies.ts"
 import type { Settings } from "./settings.ts"
 import type { RateLimiter } from "./ratelimit.ts"
+import type { AccountLimiter } from "./concurrency.ts"
 
 export type Config = {
   listen: string
@@ -28,6 +29,8 @@ export type Config = {
   key_default_rpm: number
   key_default_daily: number
   key_default_concurrency: number
+  account_concurrency: number
+  account_queue_timeout: number
   model_aliases: Record<string, string>
   config_warning: string
 }
@@ -69,6 +72,7 @@ export type Account = {
   auth: AccountAuth
   state: string
   cooldown_until: number
+  concurrency_limit: number
   error: string
   usage: AccountUsage | null
   usage_at: number
@@ -136,6 +140,7 @@ export type Ctx = {
   keys: Keys
   logs: RequestLogs
   limiter: RateLimiter
+  concurrency: AccountLimiter
   plugin: any
   proxies: Proxies
   settings: Settings
