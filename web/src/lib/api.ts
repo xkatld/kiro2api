@@ -62,6 +62,9 @@ export type Account = {
   full: boolean
   stats: AccountStats
   proxy: { proxy_id: string; url: string } | null
+  concurrency_limit: number
+  active: number
+  limit: number
 }
 
 type AccountsPage = {
@@ -225,7 +228,7 @@ export async function refresh_all_usage() {
   return data
 }
 
-export async function patch_account(id: string, body: { enabled?: boolean; reset?: boolean }) {
+export async function patch_account(id: string, body: { enabled?: boolean; reset?: boolean; concurrency_limit?: number }) {
   const { data } = await api.patch<{ account: Account }>(`/api/accounts/${id}`, body)
   return data
 }
@@ -355,6 +358,8 @@ export async function test_proxy(id: string) {
 export type AdminSettings = {
   username: string
   session_hours: number
+  account_concurrency: number
+  account_queue_timeout: number
 }
 
 export async function fetch_admin() {
@@ -366,6 +371,8 @@ export async function update_admin(body: {
   username: string
   password?: string
   session_hours: number
+  account_concurrency?: number
+  account_queue_timeout?: number
 }) {
   const { data } = await api.put<{ ok: boolean; relogin: boolean }>('/api/admin', body)
   return data

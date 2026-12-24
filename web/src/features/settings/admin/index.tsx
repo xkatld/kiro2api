@@ -46,6 +46,8 @@ function AdminForm({ initial }: { initial: AdminSettings }) {
   const [password, set_password] = useState('')
   const [confirm, set_confirm] = useState('')
   const [hours, set_hours] = useState(String(initial.session_hours))
+  const [conc, set_conc] = useState(String(initial.account_concurrency))
+  const [queue, set_queue] = useState(String(initial.account_queue_timeout))
 
   const save = useMutation({
     mutationFn: () =>
@@ -53,6 +55,8 @@ function AdminForm({ initial }: { initial: AdminSettings }) {
         username: username.trim(),
         password: password || undefined,
         session_hours: Number(hours),
+        account_concurrency: Number(conc),
+        account_queue_timeout: Number(queue),
       }),
     onSuccess: (result) => {
       if (result.relogin) {
@@ -74,6 +78,12 @@ function AdminForm({ initial }: { initial: AdminSettings }) {
     const value = Number(hours)
     if (!Number.isFinite(value) || value < 1 || value > 720)
       return toast.error('会话时长 1 到 720 小时')
+    const c = Number(conc)
+    if (!Number.isInteger(c) || c < 1 || c > 100)
+      return toast.error('单账号默认并发 1 到 100')
+    const q = Number(queue)
+    if (!Number.isInteger(q) || q < 0 || q > 300)
+      return toast.error('满载排队秒数 0 到 300')
     save.mutate()
   }
 
@@ -126,6 +136,30 @@ function AdminForm({ initial }: { initial: AdminSettings }) {
               />
               <span className='text-sm text-muted-foreground'>小时</span>
             </div>
+          </div>
+          <div className='space-y-2'>
+            <Label htmlFor='admin-conc'>单账号默认并发</Label>
+            <Input
+              id='admin-conc'
+              type='number'
+              min={1}
+              max={100}
+              value={conc}
+              onChange={(e) => set_conc(e.target.value)}
+              className='w-28'
+            />
+          </div>
+          <div className='space-y-2'>
+            <Label htmlFor='admin-queue'>满载排队秒数</Label>
+            <Input
+              id='admin-queue'
+              type='number'
+              min={0}
+              max={300}
+              value={queue}
+              onChange={(e) => set_queue(e.target.value)}
+              className='w-28'
+            />
           </div>
         </CardContent>
         <CardFooter>

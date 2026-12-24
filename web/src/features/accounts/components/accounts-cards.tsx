@@ -10,6 +10,7 @@ import { type Account } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { AccountRowActions } from './account-row-actions'
 import { AccountUsageCell } from './account-usage'
+import { AccountConcurrencyCell } from './account-concurrency'
 import { state_of, type AccountActions } from './accounts-columns'
 
 type AccountsCardsProps = AccountActions & {
@@ -23,6 +24,7 @@ export function AccountsCards({
   on_refresh,
   on_toggle,
   on_reset,
+  on_limit,
   on_delete,
 }: AccountsCardsProps) {
   if (first_loading) return <CardListSkeleton rows={5} />
@@ -71,6 +73,14 @@ export function AccountsCards({
             </div>
             <div className='mt-2'>
               <AccountUsageCell account={account} />
+            </div>
+            <div className='mt-2 flex items-center justify-between gap-2'>
+              <span className='text-xs text-muted-foreground'>并发</span>
+              <AccountConcurrencyCell
+                key={`${account.id}:${account.concurrency_limit}`}
+                account={account}
+                on_change={on_limit}
+              />
             </div>
             <div className='mt-2 flex items-center justify-between gap-2 text-xs text-muted-foreground'>
               <span className='tabular-nums'>

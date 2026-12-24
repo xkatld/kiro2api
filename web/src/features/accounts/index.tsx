@@ -87,7 +87,7 @@ export function Accounts() {
   })
 
   const patch = useMutation({
-    mutationFn: ({ id, body }: { id: string; body: { enabled?: boolean; reset?: boolean } }) =>
+    mutationFn: ({ id, body }: { id: string; body: { enabled?: boolean; reset?: boolean; concurrency_limit?: number } }) =>
       patch_account(id, body),
     onSuccess: () => refetch(),
     onError: (error: Error) => toast.error(error.message),
@@ -182,6 +182,9 @@ export function Accounts() {
           }
           on_reset={(account) =>
             patch.mutate({ id: account.id, body: { reset: true } })
+          }
+          on_limit={(account, value) =>
+            patch.mutate({ id: account.id, body: { concurrency_limit: value } })
           }
           on_delete={(account) => set_deleting(account)}
         />

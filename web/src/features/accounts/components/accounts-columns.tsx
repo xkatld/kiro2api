@@ -11,11 +11,13 @@ import { type Account, format_time } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { AccountRowActions } from './account-row-actions'
 import { AccountUsageCell } from './account-usage'
+import { AccountConcurrencyCell } from './account-concurrency'
 
 export type AccountActions = {
   on_refresh: (account: Account) => void
   on_toggle: (account: Account) => void
   on_reset: (account: Account) => void
+  on_limit: (account: Account, value: number) => void
   on_delete: (account: Account) => void
 }
 
@@ -101,6 +103,17 @@ export function accounts_columns(actions: AccountActions): ColumnDef<Account>[] 
           </div>
         )
       },
+    },
+    {
+      id: 'concurrency',
+      header: '并发',
+      cell: ({ row }) => (
+        <AccountConcurrencyCell
+          key={`${row.original.id}:${row.original.concurrency_limit}`}
+          account={row.original}
+          on_change={actions.on_limit}
+        />
+      ),
     },
     {
       id: 'proxy',
