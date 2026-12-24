@@ -50,6 +50,7 @@ function AdminForm({ initial }: { initial: AdminSettings }) {
   const [conc, set_conc] = useState(String(initial.account_concurrency))
   const [queue, set_queue] = useState(String(initial.account_queue_timeout))
   const [cache_inject, set_cache_inject] = useState(initial.cache_inject)
+  const [cache_estimated, set_cache_estimated] = useState(initial.cache_estimated)
 
   const save = useMutation({
     mutationFn: () =>
@@ -60,6 +61,7 @@ function AdminForm({ initial }: { initial: AdminSettings }) {
         account_concurrency: Number(conc),
         account_queue_timeout: Number(queue),
         cache_inject,
+        cache_estimated,
       }),
     onSuccess: (result) => {
       if (result.relogin) {
@@ -170,6 +172,14 @@ function AdminForm({ initial }: { initial: AdminSettings }) {
               id='admin-cache-inject'
               checked={cache_inject}
               onCheckedChange={set_cache_inject}
+            />
+          </div>
+          <div className='flex items-center justify-between gap-2'>
+            <Label htmlFor='admin-cache-estimated'>估算缓存命中率</Label>
+            <Switch
+              id='admin-cache-estimated'
+              checked={cache_estimated}
+              onCheckedChange={set_cache_estimated}
             />
           </div>
         </CardContent>

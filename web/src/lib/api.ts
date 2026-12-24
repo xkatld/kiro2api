@@ -362,6 +362,7 @@ export type AdminSettings = {
   account_concurrency: number
   account_queue_timeout: number
   cache_inject: boolean
+  cache_estimated: boolean
 }
 
 export async function fetch_admin() {
@@ -376,6 +377,7 @@ export async function update_admin(body: {
   account_concurrency?: number
   account_queue_timeout?: number
   cache_inject?: boolean
+  cache_estimated?: boolean
 }) {
   const { data } = await api.put<{ ok: boolean; relogin: boolean }>('/api/admin', body)
   return data
