@@ -31,6 +31,7 @@ export type Config = {
   key_default_concurrency: number
   account_concurrency: number
   account_queue_timeout: number
+  cache_inject: boolean
   model_aliases: Record<string, string>
   config_warning: string
 }

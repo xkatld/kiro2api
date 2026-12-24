@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto"
-import { candidates, cooldown_until, is_expired_message } from "./pool.ts"
+import { candidates, cooldown_until, is_expired_message, is_suspended_message } from "./pool.ts"
 import type { Account, Ctx, KeyLike, LogEntry, Req, Res } from "./types.ts"
 
 const SKIP_HEADERS = new Set([
@@ -239,6 +239,88 @@ async function pipe_success(
 
 type Failure = { status: number; message: string; wait_ms?: number; account_id?: string; account_name?: string }
 
+
+const CACHE_EPHEMERAL = { type: "ephemeral" }
+
+function is_marked(parts: any[]): boolean {
+  return parts.some((p) => p?.cache_control)
+}
+
+function mark_parts(parts: any[]): boolean {
+  if (is_marked(parts)) return false
+  const text = [...parts].reverse().find((p) => p?.type === "text")
+  if (!text) return false
+  text.cache_control = CACHE_EPHEMERAL
+  return true
+}
+
+export function inject_cache_control(body: any): boolean {
+  if (!body || typeof body !== "object") return false
+  const tools = Array.isArray(body.tools) ? body.tools : []
+  const sys_parts = typeof body.system === "string"
+    ? body.system
+      ? [{ type: "text", text: body.system }]
+      : []
+    : Array.isArray(body.system) ? body.system : []
+  const msg_list = Array.isArray(body.messages) ? body.messages : []
+
+  let count = tools.filter((t: any) => t?.cache_control).length
+  count += sys_parts.filter((p: any) => p?.cache_control).length
+  for (const m of msg_list) {
+    const parts = typeof m?.content === "string" ? [{ type: "text", text: m.content }] : Array.isArray(m?.content) ? m.content : []
+    count += parts.filter((p: any) => p?.cache_control).length
+  }
+  let remaining = 4 - count
+  if (remaining <= 0) return false
+
+  let changed = false
+  if (sys_parts.length && !is_marked(sys_parts) && remaining > 0) {
+    if (typeof body.system === "string") {
+      body.system = sys_parts
+    }
+    if (mark_parts(body.system)) {
+      remaining -= 1
+      changed = true
+    }
+  }
+
+  const is_plain_user = (m: any) =>
+    m?.role === "user" &&
+    Array.isArray(m.content) &&
+    m.content.length > 0 &&
+    m.content.every((p: any) => p?.type === "text")
+
+  const users = msg_list.map((m: any, i: number) => ({ m, i }))
+  const user_indices: number[] = []
+  const non_tool = users.filter(({ m }: any) => m.role === "user" && !is_marked(normalize_parts(m)))
+  const pure = non_tool.filter(({ m }: any) => is_plain_user(m))
+  const rest = non_tool.filter(({ m }: any) => !is_plain_user(m))
+  const ordered = [...pure.slice(0, -1).reverse(), ...pure.slice(-1), ...rest.reverse()]
+  for (const { i } of ordered) {
+    if (remaining <= 0) break
+    user_indices.push(i)
+    if (add_msg_mark(msg_list, i)) {
+      remaining -= 1
+      changed = true
+    }
+  }
+  return changed
+}
+
+function normalize_parts(m: any): any[] {
+  return typeof m?.content === "string" ? [{ type: "text", text: m.content }] : Array.isArray(m?.content) ? m.content : []
+}
+
+function add_msg_mark(list: any[], idx: number): boolean {
+  const m = list[idx]
+  if (typeof m.content === "string") {
+    const parts = [{ type: "text", text: m.content, cache_control: CACHE_EPHEMERAL }]
+    m.content = parts
+    return true
+  }
+  return mark_parts(m.content)
+}
+
 export async function handle_messages(ctx: Ctx, req: Req, res: Res) {
   const started = Date.now()
   const { config, store, log } = ctx
@@ -285,6 +367,9 @@ export async function handle_messages(ctx: Ctx, req: Req, res: Res) {
   const model = config.model_aliases[requested_model] ?? requested_model
   if (model !== requested_model) {
     parsed.model = model
+  }
+  const injected = config.cache_inject !== false && inject_cache_control(parsed)
+  if (model !== requested_model || injected) {
     raw_body = Buffer.from(JSON.stringify(parsed))
   }
   if (Array.isArray(key.models) && key.models.length && !key.models.includes(requested_model) && !key.models.includes(model)) {
@@ -373,6 +458,8 @@ export async function handle_messages(ctx: Ctx, req: Req, res: Res) {
     }
     if (response.status === 401 || is_expired_message(message)) {
       store.apply(account.id, { state: "expired", error: message }, { errors, last_error: message })
+    } else if (response.status === 403 && is_suspended_message(message)) {
+      store.apply(account.id, { state: "suspended", cooldown_until: 0, error: message }, { errors, last_error: message })
     } else {
       store.apply(account.id, { cooldown_until: cooldown_until(config, wait_ms), error: message }, { errors, last_error: message })
     }

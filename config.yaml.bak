@@ -18,6 +18,7 @@ key_default_daily: 0
 key_default_concurrency: 0
 account_concurrency: 2
 account_queue_timeout: 30
+cache_inject: true
 model_aliases:
   - "claude-sonnet-4-5:auto"
   - "claude-sonnet-4:auto"

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { ROOT } from "./config.ts"
-import { account_full } from "./pool.ts"
+import { account_full, is_suspended_message } from "./pool.ts"
 import { check_login, clear_cookie, session_cookie, sign_session } from "./auth.ts"
 import { models_of, send_json } from "./proxy.ts"
 import { public_proxy } from "./proxies.ts"
@@ -160,6 +160,7 @@ async function refresh_one(ctx: Ctx, account: Account) {
   if (result?.error) {
     const patch: Partial<Account> = { error: String(result.error), usage_at: Date.now() }
     if (result.signIn === "expired") patch.state = "expired"
+    else if (is_suspended_message(result.error)) patch.state = "suspended"
     ctx.store.patch(account.id, patch)
     return { id: account.id, account_id: account.account_id, ok: false, error: String(result.error) }
   }
@@ -313,6 +314,7 @@ export function api_overview(ctx: Ctx, res: Res) {
       enabled: accounts.filter((a) => a.enabled).length,
       ok: accounts.filter((a) => a.state === "ok" && a.enabled).length,
       expired: accounts.filter((a) => a.state === "expired").length,
+      suspended: accounts.filter((a) => a.state === "suspended").length,
       cooling: accounts.filter((a) => (a.cooldown_until ?? 0) > now).length,
       full: accounts.filter((a) => account_full(a)).length,
     },
@@ -427,6 +429,7 @@ export function api_admin_view(ctx: Ctx, res: Res) {
     session_hours: ctx.config.session_hours,
     account_concurrency: ctx.config.account_concurrency,
     account_queue_timeout: ctx.config.account_queue_timeout,
+    cache_inject: ctx.config.cache_inject,
   })
 }
 
@@ -454,6 +457,10 @@ export function api_admin_update(ctx: Ctx, body: any, res: Res) {
   ctx.config.account_concurrency = Math.floor(account_concurrency)
   ctx.settings.set("account_queue_timeout", String(Math.floor(account_queue_timeout)))
   ctx.config.account_queue_timeout = Math.floor(account_queue_timeout)
+  if (typeof body?.cache_inject === "boolean") {
+    ctx.settings.set("cache_inject", String(body.cache_inject))
+    ctx.config.cache_inject = body.cache_inject
+  }
   if (password) {
     ctx.settings.set("admin_password", password)
     ctx.config.admin_password = password

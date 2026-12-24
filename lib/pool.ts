@@ -11,7 +11,7 @@ export function account_full(account: Account | null): boolean {
 
 export function account_usable(account: Account | null, now = Date.now()): boolean {
   if (!account || !account.enabled) return false
-  if (account.state === "expired") return false
+  if (account.state !== "ok") return false
   if (account.cooldown_until && account.cooldown_until > now) return false
   return true
 }
@@ -35,15 +35,15 @@ export function candidates(
     const fa = account_full(a) ? 1 : 0
     const fb = account_full(b) ? 1 : 0
     if (fa !== fb) return fa - fb
-    if (limiter) {
-      const aa = limiter.active_of(a.id)
-      const ab = limiter.active_of(b.id)
-      if (aa !== ab) return aa - ab
-    }
     if (affinity) {
       const ma = a.id === preferred_id ? 0 : 1
       const mb = b.id === preferred_id ? 0 : 1
       if (ma !== mb) return ma - mb
+    }
+    if (limiter) {
+      const aa = limiter.active_of(a.id)
+      const ab = limiter.active_of(b.id)
+      if (aa !== ab) return aa - ab
     }
     const la = a.stats?.last_used ?? 0
     const lb = b.stats?.last_used ?? 0
@@ -55,6 +55,11 @@ export function candidates(
 export function cooldown_until(config: Config, wait_ms: number): number {
   const ms = wait_ms && wait_ms > 0 ? Math.min(wait_ms, 3600_000) : config.cooldown_seconds * 1000
   return Date.now() + ms
+}
+
+export function is_suspended_message(message: unknown): boolean {
+  const text = String(message ?? "").toLowerCase()
+  return text.includes("temporarily_suspended") || text.includes("is temporarily suspended") || text.includes("unusual user activity")
 }
 
 export function is_expired_message(message: unknown): boolean {

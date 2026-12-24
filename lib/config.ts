@@ -62,6 +62,7 @@ const defaults = {
   key_default_concurrency: 0,
   account_concurrency: 2,
   account_queue_timeout: 30,
+  cache_inject: true,
   model_aliases: [] as unknown[],
 }
 
@@ -120,6 +121,7 @@ export function load_config(path = resolve(ROOT, "config.yaml")): Config {
   cfg.key_default_concurrency = Math.max(0, Number(cfg.key_default_concurrency) || 0)
   cfg.account_concurrency = Math.max(1, Number(cfg.account_concurrency) || 2)
   cfg.account_queue_timeout = Math.max(0, Number(cfg.account_queue_timeout ?? 30) || 0)
+  cfg.cache_inject = cfg.cache_inject !== false && cfg.cache_inject !== "false"
   if (process.env.LISTEN) cfg.listen = process.env.LISTEN
   if (process.env.ADMIN_PASSWORD) cfg.admin_password = process.env.ADMIN_PASSWORD
   if (process.env.SESSION_SECRET) cfg.session_secret = process.env.SESSION_SECRET

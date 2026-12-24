@@ -36,5 +36,8 @@ export class Settings {
     if (queue_timeout !== null && Number.isFinite(Number(queue_timeout))) {
       config.account_queue_timeout = Math.max(0, Math.floor(Number(queue_timeout)))
     }
+    const cache_inject = this.get("cache_inject")
+    if (cache_inject === "true") config.cache_inject = true
+    if (cache_inject === "false") config.cache_inject = false
   }
 }
