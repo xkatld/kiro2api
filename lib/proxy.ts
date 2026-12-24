@@ -212,8 +212,10 @@ async function pipe_success(
       const { value, done } = await reader.read()
       if (done) break
       res.write(Buffer.from(value))
-      if (sample.length < 65536) sample += decoder.decode(value, { stream: true })
+      sample += decoder.decode(value, { stream: true })
+      if (sample.length > 65536) sample = sample.slice(-65536)
     }
+    sample += decoder.decode()
   } catch (e: any) {
     if (e?.name !== "AbortError") throw e
   }
