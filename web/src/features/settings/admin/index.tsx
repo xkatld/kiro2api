@@ -18,6 +18,7 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Switch } from '@/components/ui/switch'
 import { fetch_admin, update_admin, type AdminSettings } from '@/lib/api'
 
 export function AdminSettings() {
@@ -48,6 +49,7 @@ function AdminForm({ initial }: { initial: AdminSettings }) {
   const [hours, set_hours] = useState(String(initial.session_hours))
   const [conc, set_conc] = useState(String(initial.account_concurrency))
   const [queue, set_queue] = useState(String(initial.account_queue_timeout))
+  const [cache_inject, set_cache_inject] = useState(initial.cache_inject)
 
   const save = useMutation({
     mutationFn: () =>
@@ -57,6 +59,7 @@ function AdminForm({ initial }: { initial: AdminSettings }) {
         session_hours: Number(hours),
         account_concurrency: Number(conc),
         account_queue_timeout: Number(queue),
+        cache_inject,
       }),
     onSuccess: (result) => {
       if (result.relogin) {
@@ -159,6 +162,14 @@ function AdminForm({ initial }: { initial: AdminSettings }) {
               value={queue}
               onChange={(e) => set_queue(e.target.value)}
               className='w-28'
+            />
+          </div>
+          <div className='flex items-center justify-between gap-2'>
+            <Label htmlFor='admin-cache-inject'>自动缓存断点</Label>
+            <Switch
+              id='admin-cache-inject'
+              checked={cache_inject}
+              onCheckedChange={set_cache_inject}
             />
           </div>
         </CardContent>

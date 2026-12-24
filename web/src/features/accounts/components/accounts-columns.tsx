@@ -26,6 +26,7 @@ const DAY_MS = 24 * 60 * 60 * 1000
 export function state_of(account: Account): { label: string; tone: BadgeTone } {
   if (!account.enabled) return { label: '已禁用', tone: 'muted' }
   if (account.state === 'expired') return { label: '已过期', tone: 'danger' }
+  if (account.state === 'suspended') return { label: '已封禁', tone: 'danger' }
   if (account.cooldown_until > Date.now()) return { label: '冷却中', tone: 'warning' }
   if (account.full) return { label: '额度用尽', tone: 'warning' }
   return { label: '正常', tone: 'success' }

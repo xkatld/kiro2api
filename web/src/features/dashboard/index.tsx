@@ -50,7 +50,7 @@ export function Dashboard() {
     },
     ok: {
       value: accounts?.ok ?? 0,
-      hint: `${accounts?.expired ?? 0} 个已过期 · ${accounts?.cooling ?? 0} 个冷却中`,
+      hint: `${accounts?.expired ?? 0} 过期 · ${accounts?.suspended ?? 0} 封禁 · ${accounts?.cooling ?? 0} 冷却`,
     },
     requests: {
       value: format_number(stats?.total ?? 0),

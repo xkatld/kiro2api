@@ -154,6 +154,7 @@ export function Accounts() {
               <SelectItem value='all'>全部状态</SelectItem>
               <SelectItem value='ok'>正常</SelectItem>
               <SelectItem value='expired'>已过期</SelectItem>
+              <SelectItem value='suspended'>已封禁</SelectItem>
               <SelectItem value='cooling'>冷却中</SelectItem>
               <SelectItem value='full'>额度用尽</SelectItem>
               <SelectItem value='disabled'>已禁用</SelectItem>
