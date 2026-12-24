@@ -196,7 +196,8 @@ async function pipe_success(
   key: KeyLike,
   model: string,
   requested_model: string,
-  started: number
+  started: number,
+  estimate: { key: string; body: any; stream: boolean } | null
 ) {
   const headers: Record<string, string> = {}
   response.headers.forEach((value, name) => {
@@ -206,21 +207,104 @@ async function pipe_success(
   res.writeHead(response.status, headers)
   const reader = response.body!.getReader()
   const decoder = new TextDecoder()
+  const ct = response.headers.get("content-type") ?? ""
+  const is_sse = estimate?.stream || ct.includes("text/event-stream")
+  const use_est = !!estimate && ctx.config.cache_estimated !== false
+
+  let logged_in = 0
+  let logged_out = 0
   let sample = ""
-  try {
-    for (;;) {
-      const { value, done } = await reader.read()
-      if (done) break
-      res.write(Buffer.from(value))
-      sample += decoder.decode(value, { stream: true })
-      if (sample.length > 65536) sample = sample.slice(-65536)
+
+  const apply_usage = (u: any) => {
+    if (!u) return u
+    const total_in = Number(u.input_tokens) || 0
+    logged_in = total_in
+    logged_out = Number(u.output_tokens) || 0
+    if (!use_est || total_in <= 0) return u
+    const r = ctx.cache_estimator.estimate(estimate.key, account.id, estimate.body, total_in)
+    if (!r) return u
+    return {
+      ...u,
+      input_tokens: r.input_tokens,
+      cache_read_input_tokens: r.cache_read_input_tokens,
+      cache_creation_input_tokens: r.cache_creation_input_tokens,
     }
-    sample += decoder.decode()
+  }
+
+  try {
+    if (is_sse) {
+      let buf = ""
+      const flush_blocks = (tail: boolean) => {
+        let idx
+        while ((idx = buf.indexOf("\n\n")) >= 0) {
+          const block = buf.slice(0, idx)
+          buf = buf.slice(idx + 2)
+          emit_block(block)
+        }
+        if (tail && buf.trim()) {
+          emit_block(buf)
+          buf = ""
+        }
+      }
+      const emit_block = (block: string) => {
+        if (!block.trim()) return
+        const lines = block.split("\n")
+        const ev = lines.find((l) => l.startsWith("event:"))?.slice(6).trim()
+        const data_idx = lines.findIndex((l) => l.startsWith("data:"))
+        if (ev === "message_delta" && data_idx >= 0) {
+          const raw = lines[data_idx].slice(5).trim()
+          try {
+            const d = JSON.parse(raw)
+            if (d?.usage) {
+              d.usage = apply_usage(d.usage)
+              lines[data_idx] = "data: " + JSON.stringify(d)
+              res.write(Buffer.from(lines.join("\n") + "\n\n"))
+              return
+            }
+          } catch {}
+        }
+        res.write(Buffer.from(block + "\n\n"))
+      }
+      for (;;) {
+        const { value, done } = await reader.read()
+        if (done) break
+        const text = decoder.decode(value, { stream: true })
+        sample = (sample + text).slice(-65536)
+        buf += text
+        flush_blocks(false)
+      }
+      const rest = decoder.decode()
+      sample = (sample + rest).slice(-65536)
+      buf += rest
+      flush_blocks(true)
+      res.end()
+    } else {
+      let text = ""
+      for (;;) {
+        const { value, done } = await reader.read()
+        if (done) break
+        text += decoder.decode(value, { stream: true })
+      }
+      text += decoder.decode()
+      try {
+        const j = JSON.parse(text)
+        if (j?.usage) {
+          const before = j.usage
+          j.usage = apply_usage(before)
+          res.end(Buffer.from(JSON.stringify(j)))
+        } else {
+          res.end(Buffer.from(text))
+        }
+      } catch {
+        res.end(Buffer.from(text))
+      }
+    }
   } catch (e: any) {
     if (e?.name !== "AbortError") throw e
+    res.end()
+    return
   }
-  res.end()
-  const usage = extract_usage(sample)
+  const fallback = extract_usage(sample)
   record(ctx, {
     key_id: key.id,
     key_name: key.name,
@@ -230,8 +314,8 @@ async function pipe_success(
     requested_model,
     status: 200,
     ok: true,
-    input_tokens: usage.input_tokens,
-    output_tokens: usage.output_tokens,
+    input_tokens: logged_in || fallback.input_tokens,
+    output_tokens: logged_out || fallback.output_tokens,
     duration_ms: Date.now() - started,
     error: "",
   })
@@ -440,7 +524,7 @@ export async function handle_messages(ctx: Ctx, req: Req, res: Res) {
     if (response.status === 200) {
       store.apply(account.id, { state: "ok", error: "", cooldown_until: 0 }, { requests: (account.stats?.requests ?? 0) + 1, last_used: Date.now() })
       try {
-        return await pipe_success(ctx, res, response, account, key, model, requested_model, started)
+        return await pipe_success(ctx, res, response, account, key, model, requested_model, started, { key: `${model}:${affinity}`, body: parsed, stream: parsed.stream === true })
       } finally {
         ctx.concurrency.release(account.id)
         release()

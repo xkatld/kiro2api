@@ -9,6 +9,7 @@ import { Keys } from "./lib/keys.ts"
 import { RequestLogs } from "./lib/logs.ts"
 import { RateLimiter } from "./lib/ratelimit.ts"
 import { AccountLimiter } from "./lib/concurrency.ts"
+import { CacheUsageEstimator } from "./lib/cache-usage.ts"
 import { Proxies, install_proxy_fetch } from "./lib/proxies.ts"
 import { create_plugin } from "./lib/plugin.ts"
 import { open_db, migrate_from_files } from "./lib/db.ts"
@@ -151,10 +152,11 @@ const keys = new Keys(db)
 const logs = new RequestLogs(db, config.log_keep_days)
 const limiter = new RateLimiter(config, stats)
 const concurrency = new AccountLimiter()
+const cache_estimator = new CacheUsageEstimator()
 const proxies = new Proxies(db)
 install_proxy_fetch()
 const plugin = await create_plugin({ store, log })
-const ctx: Ctx = { config, log, store, stats, keys, logs, limiter, concurrency, plugin, proxies, settings }
+const ctx: Ctx = { config, log, store, stats, keys, logs, limiter, concurrency, cache_estimator, plugin, proxies, settings }
 proxies.rebind(store)
 
 const server = createServer(async (req, res) => {

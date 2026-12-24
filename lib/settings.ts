@@ -39,5 +39,8 @@ export class Settings {
     const cache_inject = this.get("cache_inject")
     if (cache_inject === "true") config.cache_inject = true
     if (cache_inject === "false") config.cache_inject = false
+    const cache_estimated = this.get("cache_estimated")
+    if (cache_estimated === "true") config.cache_estimated = true
+    if (cache_estimated === "false") config.cache_estimated = false
   }
 }

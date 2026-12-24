@@ -7,6 +7,7 @@ import type { Proxies } from "./proxies.ts"
 import type { Settings } from "./settings.ts"
 import type { RateLimiter } from "./ratelimit.ts"
 import type { AccountLimiter } from "./concurrency.ts"
+import type { CacheUsageEstimator } from "./cache-usage.ts"
 
 export type Config = {
   listen: string
@@ -32,6 +33,7 @@ export type Config = {
   account_concurrency: number
   account_queue_timeout: number
   cache_inject: boolean
+  cache_estimated: boolean
   model_aliases: Record<string, string>
   config_warning: string
 }
@@ -142,6 +144,7 @@ export type Ctx = {
   logs: RequestLogs
   limiter: RateLimiter
   concurrency: AccountLimiter
+  cache_estimator: CacheUsageEstimator
   plugin: any
   proxies: Proxies
   settings: Settings

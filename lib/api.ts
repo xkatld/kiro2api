@@ -430,6 +430,7 @@ export function api_admin_view(ctx: Ctx, res: Res) {
     account_concurrency: ctx.config.account_concurrency,
     account_queue_timeout: ctx.config.account_queue_timeout,
     cache_inject: ctx.config.cache_inject,
+    cache_estimated: ctx.config.cache_estimated,
   })
 }
 
@@ -460,6 +461,10 @@ export function api_admin_update(ctx: Ctx, body: any, res: Res) {
   if (typeof body?.cache_inject === "boolean") {
     ctx.settings.set("cache_inject", String(body.cache_inject))
     ctx.config.cache_inject = body.cache_inject
+  }
+  if (typeof body?.cache_estimated === "boolean") {
+    ctx.settings.set("cache_estimated", String(body.cache_estimated))
+    ctx.config.cache_estimated = body.cache_estimated
   }
   if (password) {
     ctx.settings.set("admin_password", password)
